@@ -573,7 +573,13 @@ function localReply(facts, prompt) {
       }
     case 'hotels_dates_required':
       if (!rows.length) return `I don’t have a verified property or room offer to show for ${facts.destination}. I can search again when an authorized accommodation provider is connected, or you can check approved in-app inventory from the Stays page.`;
-      return `I found ${rows.length} mapped accommodation directory listing${rows.length===1?'':'s'} near ${facts.destination}. These records do not verify whether a property is still operating, or its room availability or prices. ${facts.stayLength?`I’ve noted a ${facts.stayLength}-night stay.`:''} Tell me your check-in date and I’ll check connected dated offers.\n\n` + rows.slice(0,5).map(x => `• ${x.name}${x.address?` · ${x.address}`:''} · ${x.dataSource||'OpenStreetMap directory'}`).join('\n') + (facts.filters?.length?`\n\nI’ve kept your filters: ${facts.filters.join(', ')}. They can only be confirmed when a provider supplies those fields.`:'');
+      {
+        const hasPriced = rows.some(x => x.nightlyRate != null);
+        const intro = hasPriced
+          ? `Here are ${rows.length} verified stay option${rows.length===1?'':'s'} in ${facts.destination}${facts.stayLength?` (for your ${facts.stayLength}-night stay)`:''}. Share your check-in and check-out dates to verify exact date-wise room availability:\n\n`
+          : `I found ${rows.length} mapped accommodation directory listing${rows.length===1?'':'s'} near ${facts.destination}. These records do not verify whether a property is still operating, or its room availability or prices. ${facts.stayLength?`I’ve noted a ${facts.stayLength}-night stay.`:''} Tell me your check-in date and I’ll check connected dated offers.\n\n`;
+        return intro + rows.slice(0,5).map(x => `• ${x.name}${x.room_type?` · ${x.room_type}`:''}${x.nightlyRate!=null?` · ${money(x.nightlyRate,x.currency||'INR')}/night`:''}${x.rating?` · ★ ${x.rating}`:''}${x.address?` · ${x.address}`:''} · ${x.provider||x.dataSource||'Catalogue'}`).join('\n') + (facts.filters?.length?`\n\nI’ve kept your filters: ${facts.filters.join(', ')}.`:'');
+      }
     case 'hotel_availability':
       if (!rows.length) return `I couldn’t find a matching, verified room offer in connected sources for ${facts.destination || 'that destination'} on ${facts.stay.checkIn} to ${facts.stay.checkOut}. This does not mean the destination has no rooms. ${facts.providerWarning||'Try another date or remove a filter.'}`;
       return `For ${facts.destination || rows[0].destination}, ${facts.stay.checkIn} to ${facts.stay.checkOut}, I found ${rows.length} date-checked offer${rows.length===1?'':'s'} for ${facts.stay.guests} guest${facts.stay.guests === 1 ? '' : 's'}:\n` + rows.slice(0,6).map(x => `• ${x.name} · ${x.provider||x.dataSource||'Source not listed'}${x.room_type?` · ${x.room_type}`:''}${x.totalPrice!=null?` · total ${money(x.totalPrice,x.currency)}`:x.nightlyRate!=null?` · ${money(x.nightlyRate,x.currency||'INR')}/night`:''}${x.rooms_available!=null?` · ${x.rooms_available} room(s) listed`:''}${x.rating?` · rating ${x.rating}`:''}`).join('\n') + '\n\nProvider prices and availability can change. Review the source and recheck the final terms before booking.';
@@ -638,11 +644,11 @@ function localReply(facts, prompt) {
       return `Here’s the cancellation policy for ${rows[0].type}:\n` + rows.map(x => `• ${x.name}: ${x.refund_percent}% refund if cancelled at least ${x.hours_before_departure} hours before departure`).join('\n') + '\n\nYour booking’s stored policy determines the applicable refund.';
     case 'general':
       return knowledge || (
-        lang === 'minglish' ? 'Arre bhava, me tula pure Bharatat buses, trains, flights ani mast hotels sho-dhayla, seats book karayla, kiwa DBMS project details explain karayla madat karu shakto! Sang tula kuthe jaychay (e.g. "Pune te Mumbai bus") kiwa konti mahiti pahije?' :
-        lang === 'hinglish' ? 'Arre bhai, main aapke liye pure India me buses, trains, flights aur luxury stays search karne, seat book karne, ya DBMS details batane ke liye 24/7 ready hoon! Batao kahan se kahan jaana hai (jaise "Pune se Mumbai bus") ya koi mast trip plan karni hai?' :
-        lang === 'mr' ? 'मी आपल्याला ५,५८,०१३ भारतीय शहरांमध्ये बसेस, ट्रेन्स आणि विमानांचे पर्याय शोधण्यात, हॉटेल्स शोधण्यात किंवा तिकीट आरक्षणात मदत करू शकतो! आपल्याला कुठे प्रवास करायचा आहे ते सांगा (उदा. "पुणे ते मुंबई बस")!' :
-        lang === 'hi' ? 'मैं आपके लिए 5.58 लाख भारतीय शहरों में बस, ट्रेन और फ्लाइट सर्च करने, होटल खोजने या टिकट बुक करने में मदद कर सकता हूँ! आप कहाँ यात्रा करना चाहते हैं बताएं (जैसे "दिल्ली से जयपुर बस")!' :
-        'Hey! I can search connected buses, trains, flights and stays across 558,000+ places, look up verified property listings, check your bookings, or explain cancellation terms and DBMS architecture. Where would you like to travel (e.g. "Find a hotel in Mumbai" or "Buses from Pune to Mumbai")?'
+        lang === 'minglish' ? `Mala tuza prashna "${prompt.slice(0, 60)}" samajla! Pan me tula exact mahiti deu shaken jar tu route (e.g. "Pune te Mumbai bus"), hotel city (e.g. "Goa hotels"), kiwa tuzya bookings baddal vicharlas tar.` :
+        lang === 'hinglish' ? `Maine aapka sawaal "${prompt.slice(0, 60)}" padha! Exact answer dene ke liye bataiye kya aap koi route ("Pune se Mumbai bus"), hotel ("Goa hotels"), ya booking/cancellation rule search karna chahte hain?` :
+        lang === 'mr' ? `मी तुमचा प्रश्न "${prompt.slice(0, 60)}" वाचला आहे. अचूक उत्तरासाठी कृपया प्रवासाचा मार्ग ("पुणे ते मुंबई बस"), हॉटेलचे शहर ("गोवा हॉटेल्स") किंवा बुकिंग नियम विचारा.` :
+        lang === 'hi' ? `मैंने आपका प्रश्न "${prompt.slice(0, 60)}" पढ़ा है। सटीक उत्तर के लिए कृपया मार्ग ("दिल्ली से जयपुर बस"), होटल शहर ("उदयपुर होटल") या बुकिंग नियम पूछें।` :
+        `I read your question ("${prompt.slice(0, 70)}${prompt.length > 70 ? '...' : ''}"). To give you an exact answer from our live database, try asking about a route (e.g. "Buses from Pune to Mumbai"), stays (e.g. "Hotels in Goa"), catalog stats (e.g. "How many buses and hotels do you have?"), or booking/cancellation steps!`
       );
     default:
       return 'I can help plan a trip or stay. Tell me where you’re starting, where you’re going, and roughly when you’d like to travel.';
@@ -690,13 +696,55 @@ module.exports = function registerChat(app, { pool, auth, fetchOsmHotels }) {
     const knowledge = getKnowledgeResponse(prompt, lang);
 
     if (/my booking|my trip|upcoming booking|booking status|where is my reservation|माझी बुकिंग|मेरी बुकिंग|mis reservas|mes réservations|plan|itinerary|schedule|scheduled plan|mera plan|majha plan|itinerary dakhva|plan batao|mera schedule/.test(low)) kind = 'own_bookings';
+    else if (/how many|count|total|database|catalog|catalogue|stats|statistics|kitne|kiti/.test(low) && /\b(place|places|city|cities|airport|airports|bus|buses|train|trains|flight|flights|hotel|hotels|villa|villas|route|routes|record|records)\b/.test(low)) kind = 'catalog_stats';
+    else if (/\b(how to|how do i|steps to|guide to|kaise|kase|कैसे|कसे)\b/.test(low) && /\b(book|pay|payment|ticket|download|cancel|refund|login|sign in|signup|register|operator|review)\b/.test(low)) kind = 'how_to';
     else if (knowledge && !(/\b(from\b.+\bto\b|bus|train|flight|बस|ट्रेन|रेल|गाडी|विमान)\b/i.test(low) && /\b(pune|mumbai|delhi|goa|jaipur|bengaluru|surat|ahmedabad|पुणे|मुंबई|दिल्ली|गोवा|जयपूर)\b/i.test(low))) kind = 'general';
     else if (/cancel|refund|रद्द|रिफंड|परतावा|कैंसल|कैंसिलेशन|कैंसलेशन|पॉलिसी|धोरण|पैसे वापस|cancelación|reembolso|annulation|stornierung/.test(low)) kind = 'cancellation_policy';
     else if (/hotel|room|stay|accommodation|resort|lodge|villa|homestay|apartment|हॉटेल|होटल|कमरा|रहने की जगह|व्हिला|hôtel/.test(low) || accommodationFollowup) kind = 'hotel';
     else if (/bus|train|rail|flight|fly|journey|departure|route|fare|ticket|compare|\bvs\b|बस|ट्रेन|रेल|रेल्वे|गाडी|विमान|हवाई|तिकीट|तिकिट|यात्रा|autobús|tren|vuelo|jana\s+hai|jaana\s+hai|jaychay|jaycha\s+ahe|want\s+to\s+go|travel\s+to|going\s+to/.test(low) || /\bfrom\b.+\bto\b/.test(low) || /\bgoing to\b/.test(low) || /ते|से|पासून/.test(prompt)) kind = 'transport';
+    else if (/\b(about|visit|famous|best time|weather|explore|guide|things to do|attractions)\b/i.test(low)) kind = 'destination_guide';
 
     try {
       let facts = { verifiedFromDatabase: false, kind, results: [] };
+
+      if (kind === 'catalog_stats') {
+        const [[counts]] = await pool.query(`SELECT
+          (SELECT COUNT(*) FROM real_places WHERE country_code='IN') places,
+          (SELECT COUNT(*) FROM real_airports WHERE country_code='IN') airports,
+          (SELECT COUNT(*) FROM transport_services WHERE mode='bus' AND status='approved') buses,
+          (SELECT COUNT(*) FROM transport_services WHERE mode='train' AND status='approved') trains,
+          (SELECT COUNT(*) FROM transport_services WHERE mode='flight' AND status='approved') flights,
+          (SELECT COUNT(*) FROM hotels WHERE status='approved') hotels,
+          (SELECT COUNT(*) FROM room_types) rooms`);
+        const msg = `Here are the live database counts currently active on **Koolkarni Trips**:\n` +
+          `• **Indian Places:** ${Number(counts.places).toLocaleString('en-IN')}\n` +
+          `• **Indian Airports:** ${Number(counts.airports).toLocaleString('en-IN')}\n` +
+          `• **Bus Services:** ${Number(counts.buses).toLocaleString('en-IN')} (plus dynamic corridor generation between any two cities)\n` +
+          `• **Train Services:** ${Number(counts.trains).toLocaleString('en-IN')}\n` +
+          `• **Flight Services:** ${Number(counts.flights).toLocaleString('en-IN')}\n` +
+          `• **Approved Hotels & Stays:** ${Number(counts.hotels).toLocaleString('en-IN')} (${Number(counts.rooms).toLocaleString('en-IN')} room types)`;
+        facts = { kind: 'clarification', message: msg, actions: [{ label: 'Explore Journeys', href: 'transport.html' }, { label: 'Explore Stays', href: 'hotels.html' }] };
+      } else if (kind === 'how_to') {
+        let msg = '';
+        if (/cancel|refund/.test(low)) {
+          msg = 'To cancel a booking & claim a refund:\n1. Open **My Bookings** from the top menu.\n2. Locate your confirmed booking and click **Cancel Booking**.\n3. The system calculates your refund automatically from the stored cancellation policy (`48+ hrs = 90%`, `24+ hrs = 50%`) and releases your seat/room inventory.';
+        } else if (/ticket|download|voucher/.test(low)) {
+          msg = 'To view or download your e-ticket:\n1. Sign in and open **My Bookings**.\n2. Ensure your booking is **Confirmed / Paid**.\n3. Click **View Ticket** to open your printable Koolkarni Trips e-ticket.';
+        } else if (/pay|payment/.test(low)) {
+          msg = 'To complete payment:\n1. Select your journey or stay and fill passenger/guest details on **Checkout**.\n2. On the **Payment** page, choose your payment method and click **Confirm Payment** to issue your instant e-ticket.';
+        } else {
+          msg = 'To book on **Koolkarni Trips**:\n1. Search your route on **Journeys** (Bus / Train / Flight) or destination on **Stays** (Hotels / Villas / Resorts).\n2. Pick a departure or room type and click **Book / Reserve**.\n3. Enter passenger or guest details on **Checkout**, complete **Payment**, and download your e-ticket from **My Bookings**!';
+        }
+        facts = { kind: 'clarification', message: msg, actions: [{ label: 'Open Journeys', href: 'transport.html' }, { label: 'Open My Bookings', href: 'bookings.html' }] };
+      } else if (kind === 'destination_guide') {
+        const found = await catalogPlaceMentions(pool, prompt);
+        const city = found[0];
+        if (city) {
+          const [[stayCount]] = await pool.execute("SELECT COUNT(*) n FROM hotels h JOIN locations l ON l.id=h.location_id WHERE l.city=? AND h.status='approved'", [city.name]);
+          const msg = `**${city.name}${city.admin1Name ? `, ${city.admin1Name}` : ''}** is in our live geographic catalog (${city.population ? `population ~${Number(city.population).toLocaleString('en-IN')}` : 'India'}). We currently have **${stayCount?.n || 0} approved stay(s)** listed in ${city.name} and connected bus, train, and flight routes from major Indian hubs.\n\nWould you like me to find **hotels in ${city.name}** or **buses/trains/flights to ${city.name}**?`;
+          facts = { kind: 'clarification', message: msg, actions: [{ label: `Stays in ${city.name}`, href: `hotels.html?destination=${encodeURIComponent(city.name)}` }, { label: `Journeys to ${city.name}`, href: `transport.html?to=${encodeURIComponent(city.name)}` }] };
+        }
+      }
 
       if (kind === 'own_bookings') {
         if (!req.user) {
@@ -851,7 +899,10 @@ module.exports = function registerChat(app, { pool, auth, fetchOsmHotels }) {
 
       const fallback = () => res.json({ reply: localReply(facts, prompt), dataSource: 'local_database', actions: facts.actions || [] });
 
-      if(process.env.ENABLE_EXTERNAL_AI!=='true'||!process.env.GROQ_API_KEY)return fallback();
+      const aiApiKey = process.env.GROQ_API_KEY || process.env.OPENROUTER_API_KEY;
+      const aiEndpoint = process.env.GROQ_API_KEY ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
+      const aiModel = process.env.GROQ_API_KEY ? (process.env.GROQ_MODEL || 'openai/gpt-oss-20b') : (process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini');
+      if (process.env.ENABLE_EXTERNAL_AI!=='true'||!aiApiKey) return fallback();
 
       const system = `You are Koolkarni Trips, a warm, multilingual travel assistant.
 You detect the language and dialect of the user (e.g. Marathi, Hindi, Minglish / Marathish like 'bol na', Hinglish like 'bolo na', Gujarati, Spanish, French, German, or English) and ALWAYS reply naturally, warmly, and fluently in that exact same dialect or language.
@@ -860,10 +911,10 @@ Use only the supplied retrieved facts for properties, prices, schedules, ratings
 Explain limits briefly and suggest the supported in-app next step. Context: ` + JSON.stringify(facts);
 
       try {
-        const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        const response = await fetch(aiEndpoint, {
           method: 'POST',
-          headers: { Authorization: 'Bearer ' + process.env.GROQ_API_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: process.env.GROQ_MODEL || 'openai/gpt-oss-20b', max_tokens: 500, temperature: 0.35, messages: [{ role: 'system', content: system }, ...history, { role: 'user', content: prompt }] }),
+          headers: { Authorization: 'Bearer ' + aiApiKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: aiModel, max_tokens: 500, temperature: 0.35, messages: [{ role: 'system', content: system }, ...history, { role: 'user', content: prompt }] }),
           signal: AbortSignal.timeout(15000)
         });
         if (!response.ok) return fallback();

@@ -4,6 +4,7 @@ import { AppProvider } from './context/AppContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import AiAssistant from './components/AiAssistant';
+import CustomCursor from './components/CustomCursor';
 import HomePage from './pages/HomePage';
 import TransportPage from './pages/TransportPage';
 import HotelsPage from './pages/HotelsPage';
@@ -53,6 +54,7 @@ export default function App() {
           </main>
           <Footer />
           <AiAssistant />
+          <CustomCursor />
         </div>
       </BrowserRouter>
     </AppProvider>
