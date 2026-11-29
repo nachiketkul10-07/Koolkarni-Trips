@@ -1,0 +1,3 @@
+const test=require('node:test'),assert=require('node:assert/strict');const {hashPassword,verifyPassword,hasRole}=require('../lib/security');
+test('password hashes are salted and verify with timing-safe comparison',async()=>{const a=await hashPassword('Correct Horse Battery!'),b=await hashPassword('Correct Horse Battery!');assert.notEqual(a,b);assert.equal(a.includes('Correct Horse Battery!'),false);assert.equal(await verifyPassword('Correct Horse Battery!',a),true);assert.equal(await verifyPassword('incorrect',a),false)});
+test('server role membership gates privileged access',()=>{assert.equal(hasRole('admin',['admin']),true);assert.equal(hasRole('traveler',['admin']),false)});

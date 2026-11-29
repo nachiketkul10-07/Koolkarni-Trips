@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Travel data sources · Koolkarni Trips</title>
+  <link rel="stylesheet" href="brand.css">
+  <style>main{max-width:850px;margin:36px auto;padding:24px}article{background:var(--surface);padding:22px;margin:16px 0;border-radius:16px;box-shadow:var(--shadow)}.note{padding:14px;border-left:4px solid var(--accent)}</style>
+</head>
+<body>
+  <header data-site-nav></header>
+  <main>
+    <h1>Travel data sources and catalogue coverage</h1>
+    <p>The default application runs from local MySQL records, bundled geographic files, and local images. Search, local reservations, and account pages do not require an internet connection.</p>
+    <article>
+      <h2>Geographic reference data</h2>
+      <p>India populated places are imported from the bundled GeoNames India source, preserving place classifications and administrative regions. Worldwide city coverage uses the bundled cities1000 extract. Local airport records come from OurAirports and are linked to nearby supported catalogue places where possible.</p>
+      <p>Source links and licenses: <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0) and <a href="https://ourairports.com/data/">OurAirports</a> (public domain).</p>
+    </article>
+    <article>
+      <h2>Internal transport catalogue</h2>
+      <p>Bus, rail, and air options in the local catalogue are generated and stored by Koolkarni Trips for demonstration and internal reservations. They are not real carrier departures, external tickets, or live schedules. Airport codes and coordinates are reference data, not proof that the displayed internal schedule operates in the real world.</p>
+      <p>Route distances are supplemental planning estimates. Date-specific local departures are materialized from the internal schedule catalogue and seat reservations are managed in MySQL.</p>
+    </article>
+    <article>
+      <h2>Stays and local photographs</h2>
+      <p>Locally managed sample stays are clearly identified in search. Their rates and room capacity are internal catalogue values, not verified external market offers. Images are local representative travel photographs from the project’s images folder and are not claimed to depict the listed catalogue stay.</p>
+    </article>
+    <article>
+      <h2>Reservations and payments</h2>
+      <p>Bookings reserve internal application inventory only. The development payment action records a no-charge test payment and is disabled in production. It does not charge money, issue a carrier ticket, or confirm an external hotel reservation. Real operator inventory can be booked only after it is approved through the operator workflow.</p>
+    </article>
+    <p class="note">Optional online providers are disabled by default. Their credentials, commercial access, and booking terms are separate from the offline catalogue.</p>
+  </main>
+  <script src="nav.js" defer></script>
+</body>
+</html>

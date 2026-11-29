@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your profile · Koolkarni Trips</title><link rel="stylesheet" href="brand.css">
+<style>
+.profile-page{max-width:920px;margin:clamp(24px,5vh,64px) auto;padding:0 18px 40px}
+.profile-heading{margin-bottom:22px}.profile-heading .kt-tagline{margin:0 0 8px}.profile-heading h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.04em;margin:0 0 8px}.profile-heading p:last-child{color:var(--muted);margin:0}
+.profile-card{padding:clamp(20px,4vw,38px);background:var(--surface);border:1px solid rgba(8,24,32,.08);box-shadow:var(--shadow);border-radius:24px}
+.account-summary{display:flex;align-items:center;gap:14px;padding:15px 18px;margin-bottom:26px;border-radius:16px;background:linear-gradient(110deg,#edf5ee,#fff5df);border:1px solid #dce5d8}.account-avatar{width:46px;height:46px;display:grid;place-items:center;border-radius:50%;background:var(--midnight);color:var(--sunset);font-size:1.2rem;font-weight:850;flex:none}.account-summary div:last-child{display:grid;gap:2px;min-width:0}.account-summary strong{overflow-wrap:anywhere}.account-summary span{color:var(--muted);font-size:.92rem;overflow-wrap:anywhere}
+.profile-section{padding:0;margin:0 0 25px;border:0;border-top:1px solid var(--line);border-radius:0}.profile-section legend{padding:20px 0 14px;font-size:1.12rem;font-weight:800;color:var(--midnight)}.profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.profile-grid .wide{grid-column:1/-1}.profile-grid label{display:grid;gap:7px;font-weight:700}.profile-grid input,.profile-grid select,.profile-grid textarea{width:100%;min-height:48px;padding:12px 14px;background:#fff!important}.profile-grid textarea{min-height:100px}.profile-help{margin:12px 0 0;color:var(--muted);font-size:.9rem}.profile-actions{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.profile-actions #status{margin:0;flex:1;min-width:180px}.profile-actions #logout{background:transparent!important;border-color:var(--line)!important;box-shadow:none!important}.profile-actions #logout:hover{background:#f4e9d5!important}
+@media(max-width:600px){.profile-page{padding-inline:12px}.profile-card{border-radius:19px}.profile-grid{grid-template-columns:1fr}.profile-grid .wide{grid-column:auto}.profile-actions{align-items:stretch;flex-direction:column}.profile-actions button{width:100%}}
+</style>
+</head>
+<body>
+<header data-site-nav></header>
+<main class="profile-page">
+<div class="profile-heading"><p class="kt-tagline">Your traveler details</p><h1>Your profile</h1><p>Keep your contact and travel preferences ready for your next booking.</p></div>
+<section class="profile-card" aria-label="Traveler profile">
+<div class="account-summary"><div class="account-avatar" id="avatar" aria-hidden="true">KT</div><div><strong id="accountName">Traveler account</strong><span id="accountEmail">Loading your account…</span></div></div>
+<form id="profileForm">
+<fieldset class="profile-section"><legend>Personal details</legend><div class="profile-grid">
+<label>Full name<input name="fullName" autocomplete="name" required maxlength="120" placeholder="Your full name"></label>
+<label>Phone number<input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="Include country code if outside India"></label>
+<label>Date of birth<input name="dateOfBirth" type="date" autocomplete="bday"></label>
+<label>Gender <select name="gender"><option value="">Prefer not to say</option><option value="female">Female</option><option value="male">Male</option><option value="non-binary">Non-binary</option><option value="self-described">Self-described</option></select></label>
+<label>Nationality<input name="nationality" autocomplete="country-name" maxlength="80" placeholder="e.g. Indian"></label>
+<label>Preferred currency<select name="preferredCurrency"><option value="INR">INR · Indian Rupee</option><option value="USD">USD · US Dollar</option><option value="EUR">EUR · Euro</option><option value="GBP">GBP · Pound Sterling</option><option value="AED">AED · UAE Dirham</option><option value="SGD">SGD · Singapore Dollar</option></select></label>
+<label class="wide">Address<textarea name="address" autocomplete="street-address" maxlength="500" placeholder="Street, city, state and postal code"></textarea></label>
+</div></fieldset>
+<fieldset class="profile-section"><legend>Emergency contact</legend><div class="profile-grid">
+<label>Contact name<input name="emergencyContactName" autocomplete="off" maxlength="120" placeholder="Person to contact in an emergency"></label>
+<label>Contact phone<input name="emergencyContactPhone" type="tel" autocomplete="off" maxlength="30" placeholder="Include country code if needed"></label>
+</div><p class="profile-help">These details help you keep important travel information together. Emergency contact details are optional.</p></fieldset>
+<p id="account" hidden></p>
+<div class="profile-actions"><p id="status" role="status" aria-live="polite"></p><button type="submit">Save profile</button></div>
+</form>
+</section>
+</main>
+<script>
+const form=document.getElementById('profileForm'),statusMessage=document.getElementById('status');
+async function loadProfile(){try{const response=await fetch('/api/v1/profile',{credentials:'same-origin'}),data=await response.json();if(response.status===401){location.href='login.html';return}if(!response.ok)throw Error(data.error||'Could not load profile');const profile=data.profile;for(const [key,value] of Object.entries(profile)){const field=form.elements.namedItem(key);if(field)field.value=value||''}document.getElementById('accountName').textContent=profile.fullName||profile.username;document.getElementById('accountEmail').textContent=profile.email+' · @'+profile.username;document.getElementById('avatar').textContent=(profile.fullName||'KT').split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase();}catch(error){statusMessage.textContent=error.message}}
+form.addEventListener('submit',async event=>{event.preventDefault();const button=form.querySelector('[type=submit]');button.disabled=true;statusMessage.textContent='Saving your details…';try{const response=await fetch('/api/v1/profile',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))}),data=await response.json();if(!response.ok)throw Error(data.error||'Could not save profile');statusMessage.textContent='Profile saved successfully.'}catch(error){statusMessage.textContent=error.message}finally{button.disabled=false}});
+loadProfile();
+</script>
+<script src="chat.js" defer></script><script src="nav.js" defer></script>
+</body></html>

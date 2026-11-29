@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Interactive Seat Selection · Koolkarni Trips</title>
+  <link rel="stylesheet" href="brand.css">
+  <style>
+    main {
+      max-width: 860px;
+      margin: 32px auto 60px;
+      padding: 0 16px;
+    }
+
+    .seat-container {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-xl);
+      padding: clamp(20px, 4vw, 36px);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .seat-header {
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .seat-header h1 {
+      margin-bottom: 6px;
+      font-size: 1.75rem;
+    }
+
+    .trip-summary-box {
+      background: var(--soft-surface);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-md);
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    /* Interactive Seat Map Matrix */
+    .bus-cabin {
+      max-width: 440px;
+      margin: 28px auto;
+      background: var(--soft-surface);
+      border: 2px solid var(--line);
+      border-radius: 28px 28px 16px 16px;
+      padding: 24px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .cockpit-indicator {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 2px dashed var(--line);
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .seat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      justify-items: center;
+    }
+
+    .seat-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 10px !important;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.82rem !important;
+      font-weight: 750 !important;
+      padding: 0 !important;
+      min-height: auto !important;
+      cursor: pointer;
+      box-shadow: var(--shadow-xs) !important;
+      transition: all 0.16s ease;
+    }
+
+    .seat-btn.available {
+      background: #ffffff !important;
+      color: var(--ink) !important;
+      border: 1.5px solid var(--sage) !important;
+    }
+
+    .seat-btn.available:hover {
+      background: #ebf5ee !important;
+      transform: scale(1.08);
+      border-color: var(--kt-primary) !important;
+    }
+
+    .seat-btn.selected {
+      background: var(--sunset) !important;
+      color: var(--midnight) !important;
+      border-color: var(--sunset) !important;
+      transform: scale(1.1);
+      box-shadow: 0 4px 12px rgba(248, 176, 72, 0.45) !important;
+    }
+
+    .seat-btn.occupied {
+      background: #e2e7e5 !important;
+      color: #92a09c !important;
+      border: 1px solid #d0d7d5 !important;
+      cursor: not-allowed !important;
+      opacity: 0.65;
+      box-shadow: none !important;
+      transform: none !important;
+    }
+
+    .seat-legend {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      margin: 20px 0;
+      flex-wrap: wrap;
+      font-size: 0.85rem;
+      font-weight: 650;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .legend-badge {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+    }
+
+    .aisle-gap {
+      margin-right: 18px;
+    }
+  </style>
+</head>
+<body>
+  <header data-site-nav></header>
+
+  <main>
+    <div class="seat-container">
+      <div class="seat-header">
+        <span class="kt-tagline">✦ Real-time Inventory</span>
+        <h1>Select Your Seat</h1>
+        <p style="color:var(--muted);margin:0">Seats are locked in real-time during reservation using MySQL row-level transaction boundaries.</p>
+      </div>
+
+      <!-- Quick Trip Loader Form -->
+      <form id="form">
+        <label>Trip Reference ID
+          <input id="trip" type="number" required placeholder="Enter Trip ID">
+        </label>
+        <label>Lead Passenger Name
+          <input id="name" required placeholder="Full Name (e.g. Ramesh Kulkarni)" autocomplete="name">
+        </label>
+        <button type="submit" id="loadBtn">Load Cabin Seats</button>
+      </form>
+
+      <!-- Trip Details Card (Appears after load) -->
+      <div id="tripDetailsCard" class="trip-summary-box" style="display:none;margin-top:20px">
+        <div>
+          <strong id="serviceTitle" style="font-size:1.1rem;display:block">Transport Service</strong>
+          <span id="routeDetails" style="color:var(--muted);font-size:0.9rem">Origin → Destination</span>
+        </div>
+        <div style="text-align:right">
+          <span style="font-size:0.85rem;color:var(--muted);display:block">Fare</span>
+          <strong id="fareDisplay" style="font-size:1.25rem;color:var(--midnight)">₹0</strong>
+        </div>
+      </div>
+
+      <!-- Interactive Vehicle Cabin Layout -->
+      <div id="cabinWrap" style="display:none">
+        <div class="seat-legend">
+          <div class="legend-item"><span class="legend-badge" style="background:#fff;border:1.5px solid var(--sage)"></span> Available</div>
+          <div class="legend-item"><span class="legend-badge" style="background:var(--sunset)"></span> Selected</div>
+          <div class="legend-item"><span class="legend-badge" style="background:#e2e7e5"></span> Occupied</div>
+        </div>
+
+        <div class="bus-cabin">
+          <div class="cockpit-indicator">
+            <span>🚪 Entry</span>
+            <span id="cockpitLabel">🧭 Cockpit / Driver</span>
+          </div>
+          <div id="visualSeatGrid" class="seat-grid"></div>
+        </div>
+
+        <!-- Hidden / Dropdown fallback -->
+        <label id="seatWrap" hidden style="margin-top:16px">
+          Selected Seat Identifier
+          <select id="seat"></select>
+        </label>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:24px;flex-wrap:wrap;gap:14px">
+          <div>
+            <span style="font-size:0.88rem;color:var(--muted)">Selected Seat:</span>
+            <strong id="selectedSeatBadge" style="font-size:1.1rem;margin-left:6px;color:var(--midnight)">None selected</strong>
+          </div>
+          <button id="book" hidden class="button">Continue to Booking Review →</button>
+        </div>
+      </div>
+
+      <p id="status" role="status" style="margin-top:18px;font-weight:600;color:var(--muted)"></p>
+    </div>
+  </main>
+
+  <script>
+    const q = new URLSearchParams(location.search);
+    const trip = document.getElementById('trip');
+    const nameInput = document.getElementById('name');
+    const seat = document.getElementById('seat');
+    const status = document.getElementById('status');
+    const form = document.getElementById('form');
+    const bookBtn = document.getElementById('book');
+    const seatWrap = document.getElementById('seatWrap');
+    const cabinWrap = document.getElementById('cabinWrap');
+    const visualSeatGrid = document.getElementById('visualSeatGrid');
+    const tripDetailsCard = document.getElementById('tripDetailsCard');
+    const serviceTitle = document.getElementById('serviceTitle');
+    const routeDetails = document.getElementById('routeDetails');
+    const fareDisplay = document.getElementById('fareDisplay');
+    const selectedSeatBadge = document.getElementById('selectedSeatBadge');
+
+    let mode = 'bus';
+    let currentSeats = [];
+
+    if (q.has('tripId')) {
+      trip.value = q.get('tripId');
+    }
+    if (q.has('firstPassenger')) {
+      nameInput.value = q.get('firstPassenger');
+    }
+
+    form.onsubmit = async e => {
+      e.preventDefault();
+      status.textContent = 'Loading seat inventory…';
+      try {
+        const [t, s] = await Promise.all([
+          fetch(`/api/v1/trips/${trip.value}`),
+          fetch(`/api/v1/trips/${trip.value}/seats`)
+        ]);
+        const td = await t.json();
+        const sd = await s.json();
+
+        if (!t.ok) {
+          status.textContent = td.error || 'Could not load trip.';
+          return;
+        }
+
+        mode = td.trip.mode;
+        currentSeats = sd.seats || [];
+
+        // Update Trip Summary
+        tripDetailsCard.style.display = 'flex';
+        serviceTitle.textContent = `${td.trip.service_name} (${td.trip.mode.toUpperCase()})`;
+        routeDetails.textContent = `${td.trip.source} → ${td.trip.destination} · ${new Date(td.trip.departure_at).toLocaleString()}`;
+        fareDisplay.textContent = `₹${Number(td.trip.fare).toLocaleString('en-IN')}`;
+
+        // Populate fallback select element
+        seat.replaceChildren();
+        const availableSeats = currentSeats.filter(v => v.available);
+        for (const x of availableSeats) {
+          seat.add(new Option(`${x.seat_number} · ${x.seat_class}`, x.seat_number));
+        }
+
+        // Render visual seat buttons
+        visualSeatGrid.replaceChildren();
+        currentSeats.forEach((sItem, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `seat-btn ${sItem.available ? 'available' : 'occupied'}`;
+          btn.textContent = sItem.seat_number;
+          btn.setAttribute('aria-label', `Seat ${sItem.seat_number}: ${sItem.available ? 'Available' : 'Occupied'}`);
+
+          // Insert aisle gap between seat columns
+          if ((idx % 4 === 1) && mode !== 'flight') {
+            btn.classList.add('aisle-gap');
+          }
+
+          if (sItem.available) {
+            btn.onclick = () => {
+              document.querySelectorAll('.seat-btn.selected').forEach(b => b.classList.remove('selected'));
+              btn.classList.add('selected');
+              seat.value = sItem.seat_number;
+              selectedSeatBadge.textContent = `${sItem.seat_number} (${sItem.seat_class || 'Standard'})`;
+              bookBtn.hidden = false;
+            };
+          }
+
+          visualSeatGrid.appendChild(btn);
+        });
+
+        // Pre-select if param exists
+        if (q.has('seat')) {
+          const pre = q.get('seat');
+          const preBtn = Array.from(visualSeatGrid.children).find(b => b.textContent === pre && b.classList.contains('available'));
+          if (preBtn) preBtn.click();
+        } else if (availableSeats.length) {
+          const firstAvailable = visualSeatGrid.querySelector('.seat-btn.available');
+          if (firstAvailable) firstAvailable.click();
+        }
+
+        cabinWrap.style.display = 'block';
+        seatWrap.hidden = false;
+        bookBtn.hidden = !availableSeats.length;
+        status.textContent = `${availableSeats.length} seats available on this service.`;
+      } catch (err) {
+        status.textContent = 'Failed to load seats. Please check the Trip ID.';
+      }
+    };
+
+    bookBtn.onclick = () => {
+      if (!nameInput.value.trim()) {
+        nameInput.focus();
+        nameInput.setCustomValidity('Enter passenger name');
+        nameInput.reportValidity();
+        nameInput.setCustomValidity('');
+        return;
+      }
+      const params = new URLSearchParams({
+        type: mode,
+        tripId: trip.value,
+        passengers: '1',
+        firstPassenger: nameInput.value.trim(),
+        seat: seat.value
+      });
+      location.href = `checkout.html?${params.toString()}`;
+    };
+
+    // Auto-load if trip parameter is already in URL
+    if (q.has('tripId')) {
+      form.requestSubmit();
+    }
+  </script>
+  <script src="nav.js" defer></script>
+</body>
+</html>

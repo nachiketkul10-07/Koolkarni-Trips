@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#081820">
+  <title>Review booking · Koolkarni Trips</title>
+  <link rel="stylesheet" href="brand.css">
+  <style>
+    main{max-width:1040px;padding:32px 18px 72px;margin:auto}.checkout-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(270px,.8fr);gap:20px;align-items:start}.checkout-card,.price-card{background:var(--surface);border:1px solid rgba(8,24,32,.1);border-radius:22px;padding:clamp(20px,4vw,32px);box-shadow:var(--shadow)}.checkout-card form{display:grid;gap:16px}.people-list{display:grid;gap:12px}.person-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.75fr);gap:12px;padding:14px;border-radius:14px;background:var(--soft-surface,#f7f3e9)}.person-row label{min-width:0}.step-label{color:var(--muted);font-weight:700}.price-card{position:sticky;top:18px}.price-line{display:flex;justify-content:space-between;gap:14px;padding:9px 0}.price-total{border-top:1px solid var(--line);margin-top:8px;padding-top:16px;font-weight:850;font-size:1.2rem}.availability-note{padding:14px;border-radius:14px;background:var(--notice-bg,#fff0d1);color:var(--notice-ink,#70490d);line-height:1.5}.checkout-status{min-height:1.6em;color:var(--muted)}.error{color:#973e32}.back-link{display:inline-block;margin:0 0 20px}.empty{padding:24px;border-radius:14px;background:#fff0ed;color:#7c3028}.stay-requirements{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--soft-surface,#f7f3e9)}.stay-requirements h3,.stay-requirements p{grid-column:1/-1;margin:0}.stay-requirements .wide{grid-column:1/-1}.stay-requirements label{min-width:0}@media(max-width:760px){.checkout-grid{grid-template-columns:1fr}.price-card{position:static;grid-row:1}.person-row{grid-template-columns:1fr}.checkout-card{padding:20px}.stay-requirements{grid-template-columns:1fr}.stay-requirements>*{grid-column:1/-1}}
+  </style>
+</head>
+<body>
+  <header data-site-nav></header>
+  <main>
+    <a class="back-link" href="javascript:history.back()">← Back to results</a>
+    <p class="kt-tagline">Review your details</p>
+    <h1>Booking checkout</h1>
+    <p>Check your itinerary and traveler details before sending a booking request.</p>
+    <p id="status" class="checkout-status" role="status" aria-live="polite">Loading selected inventory…</p>
+    <div id="checkout" class="checkout-grid" hidden>
+      <section class="checkout-card">
+        <h2 id="itemTitle">Travel details</h2>
+        <div id="itemDetails"></div>
+        <form id="bookingForm">
+          <section id="stayRequirements" class="stay-requirements" aria-labelledby="stayRequirementsTitle" hidden>
+            <h3 id="stayRequirementsTitle">Your stay requirements</h3>
+            <p>Adjust your dates, room type and guest count. Availability and the price summary will refresh before you submit.</p>
+            <label>Check-in <input id="stayCheckIn" type="date" required></label>
+            <label>Check-out <input id="stayCheckOut" type="date" required></label>
+            <label>Rooms <input id="stayRoomCount" type="number" min="1" max="20" value="1" required></label>
+            <label>Guests <input id="stayGuestCount" type="number" min="1" max="80" value="2" required></label>
+            <label class="wide">Room type <select id="stayRoomType" required></select></label>
+            <p id="stayAvailability" class="checkout-status wide" role="status" aria-live="polite"></p>
+          </section>
+          <div id="travelerFields"></div>
+          <div id="availabilityNotice" class="availability-note">This checkout reserves Koolkarni Trips inventory for an internal reservation. No external carrier ticket or hotel reservation is issued. Payment options, if enabled, are clearly identified before confirmation.</div>
+          <button id="submitBooking" type="submit">Submit booking request</button>
+        </form>
+      </section>
+      <aside class="price-card" aria-label="Price breakdown">
+        <h2>Price summary</h2>
+        <div id="priceLines"></div>
+        <p class="price-line price-total"><span>Estimated total</span><strong id="total">—</strong></p>
+        <p class="step-label">Final amount is calculated by the server when you submit.</p>
+      </aside>
+    </div>
+  </main>
+  <script src="checkout.js" defer></script>
+  <script src="chat.js" defer></script>
+  <script src="nav.js" defer></script>
+</body>
+</html>

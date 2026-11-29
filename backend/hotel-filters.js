@@ -1,0 +1,12 @@
+'use strict';
+
+function normalizeAmenity(value){return String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')}
+function knownAmenities(item){let source=item.amenities||item.facilities||[];if(typeof source==='string'){try{const parsed=JSON.parse(source);source=Array.isArray(parsed)?parsed:source.split(/[,;|]/)}catch{source=source.split(/[,;|]/)}}return Array.isArray(source)?source.map(x=>typeof x==='object'?(x.name||x.label||''):x).map(normalizeAmenity).filter(Boolean):[]}
+function applyHotelFilters(items,{maxNightly=0,minRating=0,propertyType='',amenities=[],sort='relevance'}={},nights=1){let unknown=0;const filtered=(items||[]).filter(item=>{let ok=true;if(maxNightly){let price=Number(item.nightlyPrice??item.nightlyRate);const currency=String(item.currency||(item.nightlyRate!=null?'INR':'')).toUpperCase();if(!Number.isFinite(price)&&Number.isFinite(Number(item.totalPrice))&&currency==='INR')price=Number(item.totalPrice)/nights;if(currency!=='INR'||!Number.isFinite(price)){ok=false;unknown++}else if(price>maxNightly)ok=false}if(minRating){const rating=Number(item.rating);if(!Number.isFinite(rating)){ok=false;unknown++}else if(rating<minRating)ok=false}if(propertyType){const type=String(item.propertyType||'').toLowerCase();if(!type){ok=false;unknown++}else if(!type.includes(propertyType.toLowerCase()))ok=false}for(const need of amenities){const available=knownAmenities(item),wanted=normalizeAmenity(need);if(!available.length){ok=false;unknown++;break}const has=available.some(value=>value.includes(wanted));if(!has)ok=false}return ok});
+ const amount=item=>{const n=Number(item.nightlyPrice??item.nightlyRate);if(Number.isFinite(n))return n;const total=Number(item.totalPrice);return String(item.currency||'').toUpperCase()==='INR'&&Number.isFinite(total)?total/nights:null};
+ if(sort==='price')filtered.sort((a,b)=>{const ca=String(a.currency||(a.nightlyRate!=null?'INR':'')).toUpperCase(),cb=String(b.currency||(b.nightlyRate!=null?'INR':'')).toUpperCase();if(ca!==cb)return ca.localeCompare(cb);const aa=amount(a),bb=amount(b);return aa==null?1:bb==null?-1:aa-bb});
+ else if(sort==='rating')filtered.sort((a,b)=>(Number(b.rating)||-1)-(Number(a.rating)||-1));
+ else if(sort==='distance')filtered.sort((a,b)=>(Number(a.distanceKm)||Infinity)-(Number(b.distanceKm)||Infinity));
+ return{items:filtered,unknownFiltered:unknown};
+}
+module.exports={applyHotelFilters,knownAmenities,normalizeAmenity};

@@ -1,0 +1,42 @@
+'use strict';
+require('dotenv').config({path:require('node:path').join(__dirname,'..','.env')});
+const fs=require('node:fs');
+const path=require('node:path');
+const zlib=require('node:zlib');
+const mysql=require('mysql2/promise');
+
+function zipEntry(file,suffix){
+  const zip=fs.readFileSync(file);let eocd=-1;
+  for(let i=zip.length-22;i>=Math.max(0,zip.length-65557);i--){if(zip.readUInt32LE(i)===0x06054b50){eocd=i;break}}
+  if(eocd<0)throw Error(`ZIP directory missing in ${file}`);
+  const count=zip.readUInt16LE(eocd+10),directory=zip.readUInt32LE(eocd+16);let offset=directory;
+  for(let i=0;i<count;i++){
+    if(zip.readUInt32LE(offset)!==0x02014b50)throw Error(`Bad ZIP entry in ${file}`);
+    const method=zip.readUInt16LE(offset+10),compressed=zip.readUInt32LE(offset+20),nameLength=zip.readUInt16LE(offset+28),extraLength=zip.readUInt16LE(offset+30),commentLength=zip.readUInt16LE(offset+32),local=zip.readUInt32LE(offset+42),name=zip.toString('utf8',offset+46,offset+46+nameLength);
+    if(name.toLowerCase().endsWith(suffix.toLowerCase())){const localName=zip.readUInt16LE(local+26),localExtra=zip.readUInt16LE(local+28),start=local+30+localName+localExtra,bytes=zip.subarray(start,start+compressed);if(method===0)return bytes;if(method===8)return zlib.inflateRawSync(bytes);throw Error(`Unsupported ZIP compression ${method}`)}
+    offset+=46+nameLength+extraLength+commentLength;
+  }
+  throw Error(`Could not find ${suffix} in ${file}`);
+}
+function parseCsv(text){const rows=[];let row=[],field='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==='"'&&text[i+1]==='"'){field+='"';i++}else if(c==='"')quoted=false;else field+=c}else if(c==='"')quoted=true;else if(c===','){row.push(field);field=''}else if(c==='\n'){row.push(field.replace(/\r$/,''));rows.push(row);row=[];field=''}else field+=c}if(field.length||row.length){row.push(field.replace(/\r$/,''));rows.push(row)}return rows}
+function parsePlaces(bytes,source,countries,admin1){const text=bytes.toString('utf8').replace(/^\uFEFF/,''),rows=[];for(const line of text.split(/\r?\n/)){if(!line)continue;const c=line.split('\t');if(c[6]!=='P'||!c[0]||!c[1]||!c[8])continue;const cc=c[8],a1=c[10]||'',lat=Number(c[4]),lon=Number(c[5]);if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;rows.push([Number(c[0]),c[1].slice(0,200),String(c[2]||c[1]).slice(0,200),String(c[3]||'').slice(0,2000),cc,countries.get(cc)||cc,a1,(admin1.get(`${cc}.${a1}`)||'').slice(0,120),String(c[11]||'').slice(0,80)||null,String(c[17]||'').slice(0,80)||null,lat,lon,Math.max(0,Number(c[14])||0),String(c[7]||'PPL').slice(0,20),source])}return rows}
+async function insertBatches(db,sql,rows,size=500){for(let i=0;i<rows.length;i+=size)await db.query(sql,[rows.slice(i,i+size)]);return rows.length}
+(async()=>{
+ const airportsOnly=process.argv.includes('--airports-only');
+ const base=path.join(__dirname,'..','database','seeds'),geo=path.join(base,'geonames');
+ const countryNames=new Map(),countryRows=[];for(const line of fs.readFileSync(path.join(geo,'countryInfo.txt'),'utf8').split(/\r?\n/)){if(!line||line.startsWith('#'))continue;const f=line.split('\t');if(f[0]&&f[4]){countryNames.set(f[0],f[4]);countryRows.push([f[0],f[4]])}}
+ const admin1=new Map();for(const line of fs.readFileSync(path.join(geo,'admin1CodesASCII.txt'),'utf8').split(/\r?\n/)){const f=line.split('\t');if(f.length>=3)admin1.set(f[0],f[1]||f[2])}
+ const indiaPlaces=airportsOnly?[]:parsePlaces(zipEntry(path.join(geo,'IN.zip'),'IN.txt'),'geonames-india',countryNames,admin1),worldPlaces=airportsOnly?[]:parsePlaces(zipEntry(path.join(geo,'cities1000.zip'),'cities1000.txt'),'geonames-cities1000',countryNames,admin1),all=indiaPlaces.concat(worldPlaces);
+ const db=await mysql.createConnection({host:process.env.DB_HOST||'localhost',port:Number(process.env.DB_PORT||3306),user:process.env.DB_USER||'root',password:process.env.DB_PASS||'',database:process.env.DB_NAME||'koolkarni_trips'});
+ try{
+  if(!airportsOnly)for(let i=0;i<countryRows.length;i+=200)await db.query('INSERT IGNORE INTO countries(iso2,name) VALUES ?',[countryRows.slice(i,i+200)]);
+  const placeSql='INSERT INTO real_places(geoname_id,name,ascii_name,alternate_names,country_code,country_name,admin1_code,admin1_name,admin2_code,timezone_name,latitude,longitude,population,feature_code,dataset_source,import_timestamp) VALUES ? ON DUPLICATE KEY UPDATE name=VALUES(name),ascii_name=VALUES(ascii_name),alternate_names=VALUES(alternate_names),country_code=VALUES(country_code),country_name=VALUES(country_name),admin1_code=VALUES(admin1_code),admin1_name=VALUES(admin1_name),admin2_code=VALUES(admin2_code),timezone_name=VALUES(timezone_name),latitude=VALUES(latitude),longitude=VALUES(longitude),population=VALUES(population),feature_code=VALUES(feature_code),dataset_source=VALUES(dataset_source),import_timestamp=VALUES(import_timestamp)';
+  const imported=await insertBatches(db,placeSql,all.map(row=>[...row,new Date()]));
+  let airportCount=0;const airportsFile=path.join(base,'ourairports','airports.csv');
+  if(fs.existsSync(airportsFile)&&fs.statSync(airportsFile).size>1000000){const rows=parseCsv(fs.readFileSync(airportsFile,'utf8')),headers=rows.shift(),index=Object.fromEntries(headers.map((h,i)=>[h,i])),airportRows=[];for(const r of rows){const type=r[index.type],iata=r[index.iata_code],ident=r[index.ident],lat=Number(r[index.latitude_deg]),lon=Number(r[index.longitude_deg]);if(!['large_airport','medium_airport','small_airport'].includes(type)||!ident||!Number.isFinite(lat)||!Number.isFinite(lon))continue;airportRows.push([Number(r[index.id]),ident,iata||null,r[index.icao_code]||null,r[index.name].slice(0,200),r[index.municipality]||null,r[index.iso_country]||null,lat,lon,type,String(r[index.scheduled_service]).toLowerCase()==='yes'?1:0])}airportCount=await insertBatches(db,'INSERT INTO real_airports(airport_id,ident,iata_code,icao_code,name,municipality,country_code,latitude,longitude,airport_type,scheduled_service,source_name,import_timestamp) VALUES ? ON DUPLICATE KEY UPDATE ident=VALUES(ident),iata_code=VALUES(iata_code),icao_code=VALUES(icao_code),name=VALUES(name),municipality=VALUES(municipality),country_code=VALUES(country_code),latitude=VALUES(latitude),longitude=VALUES(longitude),airport_type=VALUES(airport_type),scheduled_service=VALUES(scheduled_service),source_name=VALUES(source_name),import_timestamp=VALUES(import_timestamp)',airportRows.map(row=>[...row,'OurAirports',new Date()]))}
+  const [municipalities]=await db.query("SELECT municipality,country_code,AVG(latitude) latitude,AVG(longitude) longitude FROM real_airports WHERE linked_geoname_id IS NULL AND municipality IS NOT NULL AND country_code IS NOT NULL GROUP BY municipality,country_code");let linkedAirports=0;for(const city of municipalities){const [matches]=await db.execute("SELECT geoname_id FROM real_places WHERE country_code=? AND (name=? OR ascii_name=?) ORDER BY POW(latitude-?,2)+POW((longitude-?)*COS(?*PI()/180),2),population DESC LIMIT 1",[city.country_code,city.municipality,city.municipality,city.latitude,city.longitude,city.latitude]);if(matches.length){const [updated]=await db.execute("UPDATE real_airports SET linked_geoname_id=? WHERE linked_geoname_id IS NULL AND municipality=? AND country_code=?",[matches[0].geoname_id,city.municipality,city.country_code]);linkedAirports+=updated.affectedRows}}
+
+  await db.execute("UPDATE source_registry SET status='imported',imported_at=NOW() WHERE source_id IN ('geonames-india','geonames-global-cities1000','ourairports')");
+  const [[india]]=await db.query("SELECT COUNT(*) count FROM real_places WHERE country_code='IN'");const [[total]]=await db.query('SELECT COUNT(*) count FROM real_places');const [byRegion]=await db.query("SELECT COALESCE(admin1_name,admin1_code,'Unresolved') region,COUNT(*) places FROM real_places WHERE country_code='IN' GROUP BY region ORDER BY places DESC");const [[unresolved]]=await db.query("SELECT COUNT(*) count FROM real_places WHERE country_code='IN' AND (admin1_code IS NULL OR admin1_code='')");console.log(JSON.stringify({importedRows:imported,indiaPlaces:india.count,totalPlaces:total.count,airportRows:airportCount,airportMunicipalityGroups:municipalities.length,airportsLinked:linkedAirports,countries:countryRows.length,indiaPlacesByRegion:byRegion,indiaPlacesWithoutAdmin1:unresolved.count},null,2));
+ }finally{await db.end()}
+})().catch(e=>{console.error('Real-data import failed:',e.stack||e);process.exitCode=1});

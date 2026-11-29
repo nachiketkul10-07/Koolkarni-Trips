@@ -1,0 +1,8 @@
+.env
+node_modules/
+frontend/node_modules/
+*.log
+*.zip
+database/backups/*.sql.gz
+.DS_Store
+Thumbs.db

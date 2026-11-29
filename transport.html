@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Journeys · Bus, Train & Flight · Koolkarni Trips</title>
+  <link rel="stylesheet" href="brand.css">
+  <style>
+    main {
+      max-width: 1180px;
+      margin: 28px auto 60px;
+      padding: 0 16px;
+    }
+
+    .journey-hero {
+      background: linear-gradient(135deg, #071820 0%, #113842 55%, #186070 100%);
+      color: #fff6dd;
+      padding: clamp(28px, 4vw, 48px);
+      border-radius: var(--radius-xl);
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 20px;
+      box-shadow: var(--shadow-md);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .journey-hero h1 {
+      color: #fff8e8 !important;
+      font-size: clamp(2rem, 3.8vw, 3rem);
+      margin: 0 0 8px;
+    }
+
+    .journey-hero p {
+      color: rgba(255, 248, 232, 0.85);
+      margin: 0;
+      max-width: 580px;
+      font-size: 1rem;
+    }
+
+    .mode-tiles {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin: 20px 0 28px;
+    }
+
+    .mode-tile {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-height: 104px;
+      padding: 16px !important;
+      text-align: left !important;
+      background: var(--card-bg) !important;
+      color: var(--ink) !important;
+      border: 1px solid var(--card-border) !important;
+      border-radius: var(--radius-lg) !important;
+      box-shadow: var(--shadow-sm) !important;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .mode-tile:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-md) !important;
+      border-color: rgba(248, 176, 72, 0.6) !important;
+    }
+
+    .mode-tile.active-mode {
+      border-color: var(--kt-primary) !important;
+      background: rgba(248, 176, 72, 0.08) !important;
+      outline: 2px solid var(--kt-primary);
+    }
+
+    .mode-tile img {
+      width: 88px;
+      height: 72px;
+      object-fit: cover;
+      border-radius: var(--radius-md);
+      flex: none;
+    }
+
+    .mode-tile span {
+      display: grid;
+      gap: 4px;
+    }
+
+    .mode-tile strong {
+      font-size: 1.05rem;
+    }
+
+    .mode-tile small {
+      font-weight: 500;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .search-panel {
+      padding: clamp(20px, 3.5vw, 36px);
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 32px;
+    }
+
+    .search-panel h2 {
+      margin-top: 0;
+      font-size: 1.45rem;
+    }
+
+    @media (max-width: 760px) {
+      .mode-tiles {
+        grid-template-columns: 1fr;
+      }
+      .mode-tile {
+        min-height: 84px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header data-site-nav></header>
+
+  <main>
+    <section class="journey-hero">
+      <div>
+        <span class="kt-tagline">✦ Direct Multimodal Transport</span>
+        <h1>Search & Book Journeys</h1>
+        <p>Real internal catalog inventory across buses, express trains, and domestic flights with atomic seat reservations.</p>
+      </div>
+      <div style="display:flex;gap:10px">
+        <a href="hotels.html" class="button small secondary">Looking for stays?</a>
+      </div>
+    </section>
+
+    <!-- Travel Mode Selection Tiles -->
+    <section class="mode-tiles" aria-label="Choose a travel mode">
+      <button type="button" class="mode-tile active-mode" data-mode="bus">
+        <img src="images/bus.png" alt="Bus journey">
+        <span>
+          <strong>Bus Journeys</strong>
+          <small>168,000 corridors · Sleeper & Seater</small>
+        </span>
+      </button>
+      <button type="button" class="mode-tile" data-mode="train">
+        <img src="images/train.webp" alt="Train journey">
+        <span>
+          <strong>Train Journeys</strong>
+          <small>5,200+ Rail departures & fares</small>
+        </span>
+      </button>
+      <button type="button" class="mode-tile" data-mode="flight">
+        <img src="images/flight.webp" alt="Air travel">
+        <span>
+          <strong>Domestic Flights</strong>
+          <small>320 Airports · Fast connections</small>
+        </span>
+      </button>
+    </section>
+
+    <!-- Search Form Panel -->
+    <section id="search" class="search-panel">
+      <h2>Search Scheduled Services</h2>
+      <form id="searchForm">
+        <label>Travel Mode
+          <select id="mode">
+            <option value="bus">Bus</option>
+            <option value="train">Train</option>
+            <option value="flight">Flight</option>
+          </select>
+        </label>
+        <label>Origin
+          <input id="from" data-place-search list="cities" required placeholder="From city (e.g. Pune)" autocomplete="off">
+        </label>
+        <label>Destination
+          <input id="to" data-place-search list="cities" required placeholder="To city (e.g. Mumbai)" autocomplete="off">
+        </label>
+        <datalist id="cities">
+          <option>Pune, Maharashtra, India</option>
+          <option>Mumbai, Maharashtra, India</option>
+          <option>Goa, Goa, India</option>
+          <option>Delhi, Delhi, India</option>
+          <option>Bengaluru, Karnataka, India</option>
+          <option>Jaipur, Rajasthan, India</option>
+          <option>Ahmedabad, Gujarat, India</option>
+          <option>Surat, Gujarat, India</option>
+        </datalist>
+        <label>Travel Date
+          <input id="date" type="date" required>
+        </label>
+        <button type="submit">Search Journeys</button>
+      </form>
+
+      <p id="status" role="status" style="margin-top:20px;font-weight:600;color:var(--muted)"></p>
+      <div id="results" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer style="text-align:center;padding:32px 20px;background:var(--midnight);color:var(--cream);font-size:0.9rem">
+    Koolkarni Trips · 558,013 Indian Places · OurAirports · Internal Catalogue Inventory.
+    <br><a href="data-sources.html" style="color:var(--sunset)">Data sources and coverage explanation</a>
+  </footer>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+
+    // Sync mode tiles with dropdown
+    const modeTiles = document.querySelectorAll('.mode-tile');
+    modeTiles.forEach(tile => {
+      tile.addEventListener('click', () => {
+        modeTiles.forEach(t => t.classList.remove('active-mode'));
+        tile.classList.add('active-mode');
+        $('mode').value = tile.dataset.mode;
+        $('search').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    $('mode').addEventListener('change', () => {
+      modeTiles.forEach(t => {
+        t.classList.toggle('active-mode', t.dataset.mode === $('mode').value);
+      });
+    });
+
+    // Populate existing query params
+    for (const k of ['mode', 'from', 'to', 'date']) {
+      if (params.has(k) && $(k)) $(k).value = params.get(k);
+    }
+
+    if (params.has('mode')) {
+      modeTiles.forEach(t => t.classList.toggle('active-mode', t.dataset.mode === params.get('mode')));
+    }
+
+    // Set minimum date to today
+    const today = new Date();
+    $('date').min = today.toISOString().slice(0, 10);
+    if (!$('date').value) {
+      const defaultDate = new Date(today.getTime() + 2 * 86400000);
+      $('date').value = defaultDate.toISOString().slice(0, 10);
+    }
+
+    $('searchForm').onsubmit = async e => {
+      e.preventDefault();
+      location.search = new URLSearchParams({
+        mode: $('mode').value,
+        from: $('from').value.trim(),
+        to: $('to').value.trim(),
+        date: $('date').value
+      }).toString();
+    };
+  </script>
+
+  <script src="journey-results.js"></script>
+  <script src="places.js" defer></script>
+  <script src="chat.js" defer></script>
+  <script src="nav.js" defer></script>
+</body>
+</html>

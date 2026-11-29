@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#081820">
+  <title>Create account · Koolkarni Trips</title>
+  <link rel="stylesheet" href="brand.css">
+  <style>
+    .auth-layout{min-height:100vh;display:grid;place-items:center;padding:28px 14px;background:radial-gradient(ellipse at 14% 8%,#f9dcae 0,transparent 34%),var(--cream)}
+    .auth-card{width:min(100%,520px);padding:clamp(24px,5vw,42px);background:var(--surface);border:1px solid rgba(8,24,32,.1);border-radius:24px;box-shadow:0 24px 70px rgba(8,24,32,.16)}
+    .auth-logo{width:96px;height:96px;object-fit:contain;border-radius:50%;background:var(--midnight);padding:5px}
+    .auth-card h1{margin:20px 0 6px;font-size:clamp(2rem,6vw,2.6rem);line-height:1.1}
+    .auth-card form{display:grid;gap:14px}
+    .auth-card form button{width:100%;margin-top:4px}
+    .auth-foot{margin:20px 0 0;padding-top:17px;border-top:1px solid var(--line);text-align:center}
+    .auth-foot a{font-weight:700}
+    .auth-notice{display:none;margin:16px 0;padding:12px 14px;border-radius:12px;line-height:1.45}
+    .auth-notice.visible{display:block}
+    .auth-notice.error{background:#fff0ed;color:#8e2f23;border:1px solid #efc2b8}
+    .auth-notice.success{background:#eaf4ed;color:#245a37;border:1px solid #c3dfca}
+    .back-home{display:inline-flex;margin-top:18px;font-size:.94rem;font-weight:650}
+    .password-help{font-size:.86rem;color:var(--muted);font-weight:450}
+  </style>
+</head>
+<body>
+  <main class="auth-layout">
+    <section class="auth-card" aria-labelledby="pageTitle">
+      <a href="index.html" aria-label="Koolkarni Trips home"><img class="auth-logo" src="images/koolkarni-trips-logo.png" alt="Koolkarni Trips scenic travel badge"></a>
+      <p class="kt-tagline">Places · People · Stories</p>
+      <h1 id="pageTitle">Join the journey</h1>
+      <div id="availability" class="auth-notice" role="status" aria-live="polite"></div>
+      <form id="signup" autocomplete="on">
+        <label for="accountType">Account type<select id="accountType" name="accountType"><option value="traveler">Traveler / user</option><option value="operator">Travel operator (approval required)</option><option value="admin" disabled>Administrator (assigned by an existing admin)</option></select></label>
+        <p class="password-help">Operator accounts start as travelers and can submit a business application for administrator approval. Administrator access cannot be self-selected.</p>
+        <label for="fullName">Full name<input id="fullName" name="fullName" autocomplete="name" maxlength="120" required></label>
+        <label for="username">Username<input id="username" name="username" autocomplete="username" minlength="3" maxlength="40" pattern="[A-Za-z0-9_.-]+" autocapitalize="none" spellcheck="false" required></label>
+        <label for="email">Email address<input id="email" name="email" type="email" autocomplete="email" maxlength="254" required></label>
+        <label for="password">Password<input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required><span class="password-help">Use at least 10 characters.</span></label>
+        <button id="submit" type="submit">Create account</button>
+      </form>
+      <p id="msg" class="auth-notice" role="status" aria-live="polite"></p>
+      <p class="auth-foot">Already registered? <a href="login.html">Sign in</a></p>
+      <a class="back-home" href="index.html">← Back to home</a>
+    </section>
+  </main>
+  <script>
+    const form=document.getElementById('signup'),submitButton=document.getElementById('submit'),message=document.getElementById('msg'),availability=document.getElementById('availability');
+    function show(target,text,state='error'){target.textContent=text;target.className=`auth-notice visible ${state}`}
+    async function checkService(){try{const r=await fetch('/api/v1/health',{cache:'no-store'}),data=await r.json();if(!r.ok||data.database!=='connected')throw Error();}catch{show(availability,'Account creation is temporarily unavailable because the database cannot be reached. Start MySQL and run the project migrations, then reload this page.');submitButton.disabled=true;}}
+    form.addEventListener('submit',async event=>{event.preventDefault();if(submitButton.disabled)return;const operator=form.elements.accountType.value==='operator';submitButton.disabled=true;submitButton.textContent='Creating account…';message.className='auth-notice';try{const response=await fetch('/api/v1/auth/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))}),data=await response.json();if(!response.ok)throw Error(data.error||'Could not create the account. Try again.');show(message,operator?'Your traveler account is ready. Sign in next to submit your operator application.':'Your traveler account is ready. You can sign in now.','success');if(operator){window.setTimeout(()=>location.href='login.html?next=operator',900);return}form.reset();submitButton.textContent='Create account';submitButton.disabled=false;}catch(error){show(message,error.message||'Could not reach the account service. Try again shortly.');submitButton.disabled=false;submitButton.textContent='Create account';}});
+    checkService();
+  </script>
+  <script src="chat.js" defer></script>
+<script src="nav.js" defer></script></body>
+</html>

@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Dashboard · Koolkarni Trips</title>
+  <link rel="stylesheet" href="brand.css">
+  <style>
+    main {
+      max-width: 1240px;
+      margin: 28px auto 60px;
+      padding: 0 20px;
+    }
+
+    .admin-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .admin-header h1 {
+      margin-bottom: 4px;
+    }
+
+    .admin-header p {
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .admin-section {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-xl);
+      padding: clamp(20px, 3vw, 32px);
+      margin-bottom: 28px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .admin-section h2 {
+      font-size: 1.35rem;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin: 18px 0;
+    }
+
+    .metric-card {
+      background: var(--soft-surface);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .metric-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .metric-card h3 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .metric-card .metric-val {
+      font-size: 1.85rem;
+      font-weight: 850;
+      color: var(--midnight);
+      line-height: 1.1;
+    }
+
+    /* SVG Chart Containers */
+    .chart-container {
+      background: var(--soft-surface);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-top: 20px;
+      overflow-x: auto;
+    }
+
+    /* Responsive Data Tables */
+    .table-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      margin: 16px 0;
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.92rem;
+    }
+
+    table.data-table th {
+      background: var(--midnight);
+      color: var(--cream);
+      padding: 12px 14px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    table.data-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      color: var(--ink);
+    }
+
+    table.data-table tr:hover td {
+      background: rgba(248, 176, 72, 0.08);
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .status-confirmed, .status-approved, .status-succeeded {
+      background: #d4ebd8;
+      color: #1a5628;
+    }
+
+    .status-pending {
+      background: #ffecba;
+      color: #794a00;
+    }
+
+    .status-cancelled, .status-rejected, .status-refunded {
+      background: #fbd6d6;
+      color: #8c1e1e;
+    }
+
+    .toolbar-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+      margin-bottom: 20px;
+    }
+
+    .toolbar-form label {
+      display: grid;
+      gap: 4px;
+      font-weight: 650;
+      font-size: 0.88rem;
+    }
+
+    .toolbar-form input {
+      min-height: 40px;
+      padding: 8px 12px;
+    }
+
+    .toolbar-form button {
+      min-height: 40px;
+      padding: 8px 18px;
+    }
+
+    .action-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* Tab switcher for dashboard view */
+    .admin-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .admin-tab-btn {
+      padding: 8px 16px;
+      border-radius: var(--radius-md) !important;
+      background: var(--soft-surface) !important;
+      color: var(--ink) !important;
+      font-size: 0.9rem !important;
+      font-weight: 700;
+      box-shadow: none !important;
+      border: 1px solid var(--line) !important;
+      cursor: pointer;
+    }
+
+    .admin-tab-btn.active {
+      background: var(--sunset) !important;
+      color: var(--midnight) !important;
+      border-color: var(--sunset) !important;
+    }
+  </style>
+</head>
+<body>
+  <header data-site-nav></header>
+
+  <main>
+    <div class="admin-header">
+      <div>
+        <h1>Administration & DBMS Console</h1>
+        <p>Live MySQL 8.0 Engine Status · Relational Schemas · Audit Trails · Inventory Control</p>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <a href="/api/v1/admin/bookings.csv" class="button small secondary" id="csvExportBtn">
+          📥 Export Bookings CSV
+        </a>
+      </div>
+    </div>
+
+    <p id="status" role="status" style="font-weight:600;color:var(--muted)">Checking administrator session…</p>
+
+    <div id="dashboard" hidden>
+      <!-- Quick Navigation Tabs -->
+      <div class="admin-tabs">
+        <button type="button" class="admin-tab-btn active" onclick="switchAdminTab('overview')">📊 Overview & Metrics</button>
+        <button type="button" class="admin-tab-btn" onclick="switchAdminTab('catalog')">🗺️ Geographic Catalog</button>
+        <button type="button" class="admin-tab-btn" onclick="switchAdminTab('bookings-section')">📑 Bookings History</button>
+        <button type="button" class="admin-tab-btn" onclick="switchAdminTab('audit')">🛡️ ACID Audit Trail</button>
+        <button type="button" class="admin-tab-btn" onclick="switchAdminTab('users-section')">👥 User Roles</button>
+        <button type="button" class="admin-tab-btn" onclick="switchAdminTab('approvals')">✅ Operator Approvals</button>
+      </div>
+
+      <!-- TAB 1: OVERVIEW & REAL-TIME ANALYTICS -->
+      <div id="tab-overview" class="admin-tab-content">
+        <section class="admin-section">
+          <h2>📊 Database Key Performance Indicators</h2>
+          <form id="period" class="toolbar-form">
+            <label>From Date
+              <input id="from" type="date">
+            </label>
+            <label>To Date
+              <input id="to" type="date">
+            </label>
+            <button type="submit">Update Report</button>
+          </form>
+
+          <!-- Core Metric Cards -->
+          <div id="metrics" class="metrics-grid"></div>
+
+          <!-- Dynamic SVG Chart -->
+          <div class="chart-container">
+            <h3 style="margin-top:0;font-size:1rem;color:var(--muted)">BOOKINGS DISTRIBUTION BY SERVICE MODE</h3>
+            <div id="chartSvgWrap" style="height:140px;display:flex;align-items:flex-end;gap:28px;padding-top:16px">
+              <!-- Rendered via JS -->
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 2: GEOGRAPHIC & INVENTORY CATALOG -->
+      <div id="tab-catalog" class="admin-tab-content" style="display:none">
+        <section id="localCatalog" class="admin-section">
+          <h2>🗺️ Offline Geographic & Inventory Catalog</h2>
+          <p data-status role="status" style="font-weight:600;color:var(--muted)">Loading catalog metrics…</p>
+          <div data-metrics class="metrics-grid"></div>
+          <p data-runs style="font-size:0.88rem;color:var(--muted);margin-top:14px"></p>
+          <div style="background:var(--soft-surface);padding:14px;border-radius:var(--radius-md);margin-top:14px;font-size:0.88rem">
+            ℹ️ <strong>Academic Note:</strong> All 558,013 Indian settlements and 168,000 bus corridors are hosted directly inside local MySQL tables. No external Google Maps or remote API requests are used for core operations.
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 3: BOOKINGS HISTORY -->
+      <div id="tab-bookings-section" class="admin-tab-content" style="display:none">
+        <section class="admin-section">
+          <h2>📑 Recent Reservations & Audit Verification</h2>
+          <div class="table-wrapper">
+            <table class="data-table" id="bookingsTable">
+              <thead>
+                <tr>
+                  <th>Reference</th>
+                  <th>Type</th>
+                  <th>Service / Property</th>
+                  <th>Status</th>
+                  <th>Payment</th>
+                  <th>Total (INR)</th>
+                  <th>Booked At</th>
+                </tr>
+              </thead>
+              <tbody id="bookingsTableBody">
+                <tr><td colspan="7">Loading reservations…</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <!-- Raw JSON for test compatibility -->
+          <details style="margin-top:14px">
+            <summary style="cursor:pointer;color:var(--muted)">View Raw JSON Data</summary>
+            <pre id="bookings" style="background:var(--soft-surface);padding:12px;border-radius:var(--radius-md);max-height:240px;overflow:auto"></pre>
+          </details>
+        </section>
+      </div>
+
+      <!-- TAB 4: ACID AUDIT TRAIL LOG -->
+      <div id="tab-audit" class="admin-tab-content" style="display:none">
+        <section class="admin-section">
+          <h2>🛡️ Database ACID Audit Trail Stream</h2>
+          <p style="color:var(--muted);font-size:0.9rem">Real-time immutable log of database state mutations, cancellations, refunds, and row modifications captured by MySQL triggers.</p>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Audit ID</th>
+                  <th>Actor</th>
+                  <th>Entity Type</th>
+                  <th>Entity ID</th>
+                  <th>Action</th>
+                  <th>Details & Notes</th>
+                  <th>Timestamp</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody">
+                <tr><td colspan="7">Loading audit trail…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 5: USERS & ROLES -->
+      <div id="tab-users-section" class="admin-tab-content" style="display:none">
+        <section class="admin-section">
+          <h2>👥 Users & Role Authorization</h2>
+          <div class="toolbar-form">
+            <input id="userSearch" placeholder="Search by username, email or full name…" style="flex:1;min-width:240px">
+            <button id="searchUsers" type="button">Search Users</button>
+          </div>
+          <div id="users" style="display:grid;gap:12px"></div>
+        </section>
+      </div>
+
+      <!-- TAB 6: OPERATOR APPROVALS -->
+      <div id="tab-approvals" class="admin-tab-content" style="display:none">
+        <section class="admin-section">
+          <h2>📋 Operator Registration Applications</h2>
+          <div id="applications" style="display:grid;gap:12px"></div>
+        </section>
+
+        <section class="admin-section">
+          <h2>📦 Operator Inventory Submissions</h2>
+          <div id="submissions" style="display:grid;gap:12px"></div>
+        </section>
+
+        <section class="admin-section">
+          <h2>💬 Customer Feedback & Ratings</h2>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Rating</th>
+                  <th>Comments</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody id="feedbackTableBody">
+                <tr><td colspan="4">Loading feedback…</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <details style="margin-top:14px">
+            <summary style="cursor:pointer;color:var(--muted)">View Raw Feedback JSON</summary>
+            <pre id="feedback" style="background:var(--soft-surface);padding:12px;border-radius:var(--radius-md);max-height:200px;overflow:auto"></pre>
+          </details>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    async function api(url, opt = {}) {
+      const res = await fetch(url, {
+        ...opt,
+        headers: { 'Content-Type': 'application/json', ...(opt.headers || {}) }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    function switchAdminTab(tabName) {
+      document.querySelectorAll('.admin-tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.admin-tab-content').forEach(c => c.style.display = 'none');
+
+      const target = $('tab-' + tabName);
+      if (target) target.style.display = 'block';
+
+      const btn = Array.from(document.querySelectorAll('.admin-tab-btn')).find(b => b.getAttribute('onclick')?.includes(tabName));
+      if (btn) btn.classList.add('active');
+    }
+
+    function renderStatusPill(status) {
+      const cls = `status-${String(status).toLowerCase()}`;
+      return `<span class="status-pill ${cls}">${status}</span>`;
+    }
+
+    async function init() {
+      try {
+        const { user } = await api('/api/v1/me');
+        if (user.role !== 'admin') throw new Error('Administrator privileges required.');
+        $('dashboard').hidden = false;
+        $('status').textContent = `Signed in as Administrator: ${user.full_name || user.username}`;
+        await refresh();
+        loadAuditLogs();
+      } catch (err) {
+        $('status').textContent = err.message + ' Please sign in with an administrator account.';
+      }
+    }
+
+    async function refresh() {
+      try {
+        const range = $('from').value && $('to').value
+          ? `?from=${encodeURIComponent($('from').value)}&to=${encodeURIComponent($('to').value)}`
+          : '';
+
+        const [analytics, apps, subs, book, fb] = await Promise.all([
+          api('/api/v1/admin/analytics' + range),
+          api('/api/v1/admin/operator-applications'),
+          api('/api/v1/admin/submissions'),
+          api('/api/v1/admin/bookings'),
+          api('/api/v1/admin/feedback')
+        ]);
+
+        // 1. Render Metric Cards
+        const metricsContainer = $('metrics');
+        metricsContainer.replaceChildren();
+
+        const cardsData = [
+          { label: 'Total Bookings', value: analytics.metrics?.bookings || 0, icon: '📑' },
+          { label: 'Active Travelers', value: analytics.metrics?.travelers || 0, icon: '👤' },
+          { label: 'Gross Revenue (INR)', value: `₹${Number(analytics.metrics?.gross_revenue || 0).toLocaleString('en-IN')}`, icon: '💰' },
+          { label: 'Pending Operators', value: analytics.pending?.operator_applications || 0, icon: '⏳' },
+          { label: 'Pending Submissions', value: analytics.pending?.inventory_submissions || 0, icon: '📦' }
+        ];
+
+        cardsData.forEach(item => {
+          const card = document.createElement('div');
+          card.className = 'metric-card';
+          card.innerHTML = `<h3>${item.icon} ${item.label}</h3><div class="metric-val">${item.value}</div>`;
+          metricsContainer.appendChild(card);
+        });
+
+        // 2. Render SVG Chart for Bookings by Type
+        renderTypeChart(analytics.byType || []);
+
+        // 3. Render Applications
+        const appsContainer = $('applications');
+        appsContainer.replaceChildren();
+        const appList = apps.applications || [];
+        if (!appList.length) {
+          appsContainer.innerHTML = '<p style="color:var(--muted)">No pending operator applications.</p>';
+        } else {
+          appList.forEach(a => {
+            const card = document.createElement('div');
+            card.className = 'metric-card';
+            card.innerHTML = `
+              <h3>${a.business_name} (${a.username})</h3>
+              <p>Applicant: ${a.full_name} | Reg: ${a.registration_number || 'N/A'}</p>
+              <div class="action-group">
+                <button class="small" onclick="review('/api/v1/admin/operator-applications/${a.id}/approve')">Approve</button>
+                <button class="small danger" onclick="review('/api/v1/admin/operator-applications/${a.id}/reject')">Reject</button>
+              </div>
+            `;
+            appsContainer.appendChild(card);
+          });
+        }
+
+        // 4. Render Submissions
+        const subsContainer = $('submissions');
+        subsContainer.replaceChildren();
+        const subList = subs.submissions || [];
+        if (!subList.length) {
+          subsContainer.innerHTML = '<p style="color:var(--muted)">No pending inventory submissions.</p>';
+        } else {
+          subList.forEach(s => {
+            const card = document.createElement('div');
+            card.className = 'metric-card';
+            card.innerHTML = `
+              <h3>${s.listing_type.toUpperCase()} #${s.listing_id}</h3>
+              <p>Submitted by: ${s.full_name} (${s.username}) on ${new Date(s.submitted_at).toLocaleDateString()}</p>
+              <div class="action-group">
+                <button class="small" onclick="review('/api/v1/admin/submissions/${s.id}/approve')">Approve</button>
+                <button class="small danger" onclick="review('/api/v1/admin/submissions/${s.id}/reject')">Reject</button>
+              </div>
+            `;
+            subsContainer.appendChild(card);
+          });
+        }
+
+        // 5. Render Bookings Table
+        const bookingsBody = $('bookingsTableBody');
+        bookingsBody.replaceChildren();
+        const bookingsList = book.bookings || [];
+        if (!bookingsList.length) {
+          bookingsBody.innerHTML = '<tr><td colspan="7">No bookings found in this period.</td></tr>';
+        } else {
+          bookingsList.forEach(b => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+              <td><strong>${b.reference}</strong></td>
+              <td>${b.type.toUpperCase()}</td>
+              <td>${b.item_name || 'N/A'}</td>
+              <td>${renderStatusPill(b.status)}</td>
+              <td>${renderStatusPill(b.payment_status)}</td>
+              <td>₹${Number(b.total).toLocaleString('en-IN')}</td>
+              <td>${new Date(b.created_at).toLocaleDateString()}</td>
+            `;
+            bookingsBody.appendChild(row);
+          });
+        }
+        $('bookings').textContent = JSON.stringify(bookingsList, null, 2);
+
+        // 6. Render Feedback Table
+        const fbBody = $('feedbackTableBody');
+        fbBody.replaceChildren();
+        const fbList = fb.feedback || [];
+        if (!fbList.length) {
+          fbBody.innerHTML = '<tr><td colspan="4">No traveler feedback submitted yet.</td></tr>';
+        } else {
+          fbList.forEach(f => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+              <td>${f.username || 'Anonymous'}</td>
+              <td>${'★'.repeat(f.rating)}${'☆'.repeat(5 - f.rating)}</td>
+              <td>${f.comments || 'No comment'}</td>
+              <td>${new Date(f.created_at).toLocaleDateString()}</td>
+            `;
+            fbBody.appendChild(row);
+          });
+        }
+        $('feedback').textContent = JSON.stringify(fbList, null, 2);
+
+      } catch (err) {
+        console.error('Refresh failed:', err);
+      }
+    }
+
+    function renderTypeChart(byType) {
+      const wrap = $('chartSvgWrap');
+      wrap.replaceChildren();
+      if (!byType || !byType.length) {
+        wrap.innerHTML = '<span style="color:var(--muted)">No bookings data to visualize yet.</span>';
+        return;
+      }
+
+      const maxVal = Math.max(...byType.map(x => Number(x.count) || 1));
+      byType.forEach(item => {
+        const barWrap = document.createElement('div');
+        barWrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:6px';
+        const height = Math.max(15, Math.round((Number(item.count) / maxVal) * 90));
+
+        barWrap.innerHTML = `
+          <span style="font-size:0.8rem;font-weight:700">${item.count}</span>
+          <div style="width:48px;height:${height}px;background:var(--sunset);border-radius:6px 6px 0 0;box-shadow:var(--shadow-xs)"></div>
+          <span style="font-size:0.82rem;font-weight:650;text-transform:capitalize">${item.type}</span>
+        `;
+        wrap.appendChild(barWrap);
+      });
+    }
+
+    async function loadAuditLogs() {
+      try {
+        const data = await api('/api/v1/admin/audit-logs');
+        const body = $('auditTableBody');
+        body.replaceChildren();
+        const logs = data.logs || [];
+        if (!logs.length) {
+          body.innerHTML = '<tr><td colspan="7">No audit logs recorded yet.</td></tr>';
+          return;
+        }
+
+        logs.forEach(log => {
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td>#${log.id}</td>
+            <td>${log.username || log.full_name || 'System'}</td>
+            <td><code>${log.entity_type}</code></td>
+            <td>${log.entity_id}</td>
+            <td><strong>${log.action}</strong></td>
+            <td>${log.notes || (log.new_state ? JSON.stringify(log.new_state) : '—')}</td>
+            <td>${new Date(log.created_at).toLocaleTimeString()}</td>
+          `;
+          body.appendChild(row);
+        });
+      } catch (err) {
+        console.warn('Could not load audit logs:', err.message);
+      }
+    }
+
+    async function review(url) {
+      try {
+        const note = prompt('Enter optional review note:') || '';
+        await api(url, { method: 'PUT', body: JSON.stringify({ note }) });
+        await refresh();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    $('period').onsubmit = e => {
+      e.preventDefault();
+      refresh();
+    };
+
+    $('searchUsers').onclick = async () => {
+      const container = $('users');
+      container.replaceChildren();
+      try {
+        const { users } = await api('/api/v1/admin/users?search=' + encodeURIComponent($('userSearch').value));
+        if (!users.length) {
+          container.innerHTML = '<p style="color:var(--muted)">No matching users found.</p>';
+          return;
+        }
+
+        users.forEach(u => {
+          const row = document.createElement('div');
+          row.className = 'metric-card';
+          row.style.flexDirection = 'row';
+          row.style.justifyContent = 'space-between';
+          row.style.alignItems = 'center';
+          row.innerHTML = `
+            <div>
+              <strong>${u.full_name}</strong> (${u.username})
+              <small style="display:block;color:var(--muted)">${u.email} · Created ${new Date(u.created_at).toLocaleDateString()}</small>
+            </div>
+            <div class="action-group">
+              <select id="role-select-${u.id}">
+                <option value="traveler" ${u.role === 'traveler' ? 'selected' : ''}>Traveler</option>
+                <option value="operator" ${u.role === 'operator' ? 'selected' : ''}>Operator</option>
+                <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
+              </select>
+              <button class="small" onclick="updateUserRole(${u.id})">Save Role</button>
+            </div>
+          `;
+          container.appendChild(row);
+        });
+      } catch (err) {
+        container.textContent = err.message;
+      }
+    };
+
+    async function updateUserRole(userId) {
+      const role = $(`role-select-${userId}`).value;
+      try {
+        await api(`/api/v1/admin/users/${userId}/role`, {
+          method: 'PUT',
+          body: JSON.stringify({ role })
+        });
+        alert('User role updated successfully.');
+        loadAuditLogs();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    init();
+  </script>
+  <script src="admin-local-catalog.js" defer></script>
+  <script src="nav.js" defer></script>
+</body>
+</html>

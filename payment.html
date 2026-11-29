@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#081820">
+  <title>Payment & Checkout · Koolkarni Trips</title>
+  <link rel="stylesheet" href="brand.css">
+  <style>
+    main {
+      max-width: 860px;
+      padding: 36px 18px 80px;
+      margin: 0 auto;
+    }
+    .payment-layout {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 24px;
+      align-items: start;
+    }
+    .payment-card, .summary-card {
+      background: var(--card-bg, #ffffff);
+      border: 1px solid var(--card-border, #e2ded5);
+      border-radius: var(--radius-xl, 20px);
+      padding: clamp(20px, 4vw, 32px);
+      box-shadow: var(--shadow-md, 0 10px 25px rgba(0,0,0,0.06));
+    }
+    .summary-card {
+      position: sticky;
+      top: 20px;
+      background: var(--soft-surface, #faf7f0);
+    }
+    .pay-methods {
+      display: grid;
+      gap: 12px;
+      margin: 18px 0 24px;
+    }
+    .pay-method-opt {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 18px;
+      border: 2px solid var(--line, #e2ded5);
+      border-radius: 12px;
+      background: var(--card-bg, #ffffff);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .pay-method-opt:hover {
+      border-color: #f8b048;
+    }
+    .pay-method-opt.selected {
+      border-color: #c45b10;
+      background: rgba(248, 176, 72, 0.08);
+    }
+    .pay-method-icon {
+      font-size: 1.5rem;
+      width: 36px;
+      text-align: center;
+    }
+    .pay-form-pane {
+      background: var(--soft-surface, #f8f5ee);
+      border: 1px solid var(--line, #e2ded5);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .form-row {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .form-row label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted, #66787e);
+    }
+    .form-row input, .form-row select {
+      padding: 12px 14px;
+      border: 1px solid var(--line, #cbd5e1);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #ffffff;
+      color: var(--ink, #10272d);
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .card-grid-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .qr-mock {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 16px;
+      background: #ffffff;
+      border-radius: 12px;
+      border: 1px dashed #cbd5e1;
+      margin-top: 10px;
+    }
+    .qr-mock svg {
+      background: #fff;
+      padding: 8px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+    .payment-notice {
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: var(--notice-bg, #fff5dc);
+      color: var(--notice-ink, #70490d);
+      border-left: 4px solid #f8b048;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      margin: 18px 0;
+    }
+    .sum-line {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      font-size: 0.95rem;
+    }
+    .sum-total {
+      border-top: 2px solid var(--line, #e2ded5);
+      margin-top: 10px;
+      padding-top: 14px;
+      font-size: 1.35rem;
+      font-weight: 900;
+      color: var(--ink, #0b252d);
+    }
+    .pay-btn-submit {
+      width: 100%;
+      padding: 15px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      background: linear-gradient(135deg, #d96e14 0%, #f8b048 100%);
+      color: #071820;
+      border: 0;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(248, 176, 72, 0.4);
+      transition: all 0.2s ease;
+      margin-top: 12px;
+    }
+    .pay-btn-submit:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(248, 176, 72, 0.5);
+    }
+    .security-badge {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: #556c75;
+      margin-top: 14px;
+      font-weight: 600;
+    }
+    .processing-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 24, 32, 0.85);
+      backdrop-filter: blur(5px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      z-index: 99999;
+    }
+    .spinner {
+      width: 50px;
+      height: 50px;
+      border: 5px solid rgba(255,255,255,0.2);
+      border-top-color: #f8b048;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 20px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @media (max-width: 760px) {
+      .payment-layout {
+        grid-template-columns: 1fr;
+      }
+      .summary-card {
+        position: static;
+        grid-row: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header data-site-nav></header>
+
+  <main>
+    <a href="javascript:history.back()" style="display:inline-block;margin-bottom:16px;color:var(--muted);font-weight:700">← Back to previous page</a>
+    <span class="kt-tagline">✦ Fast & Secure Checkout</span>
+    <h1 style="margin:4px 0 8px">Payment Review & Settlement</h1>
+    <p style="color:var(--muted);margin-bottom:24px">Complete your reservation securely using your preferred payment method.</p>
+
+    <p id="status" role="status" aria-live="polite">Loading reservation…</p>
+
+    <div id="paymentContainer" class="payment-layout" hidden>
+      <!-- Left Column: Payment Methods -->
+      <section class="payment-card">
+        <h2 style="margin-top:0">Select Payment Method</h2>
+
+        <div class="pay-methods">
+          <label class="pay-method-opt selected" onclick="selectMethod('upi')">
+            <input type="radio" name="payMethod" value="upi" checked style="accent-color:#c45b10">
+            <span class="pay-method-icon">📱</span>
+            <div>
+              <strong>UPI / QR Code</strong>
+              <small style="display:block;color:var(--muted)">Google Pay, PhonePe, Paytm, BHIM</small>
+            </div>
+          </label>
+
+          <label class="pay-method-opt" onclick="selectMethod('card')">
+            <input type="radio" name="payMethod" value="card" style="accent-color:#c45b10">
+            <span class="pay-method-icon">💳</span>
+            <div>
+              <strong>Credit or Debit Card</strong>
+              <small style="display:block;color:var(--muted)">Visa, Mastercard, RuPay, Maestro</small>
+            </div>
+          </label>
+
+          <label class="pay-method-opt" onclick="selectMethod('netbanking')">
+            <input type="radio" name="payMethod" value="netbanking" style="accent-color:#c45b10">
+            <span class="pay-method-icon">🏦</span>
+            <div>
+              <strong>Net Banking</strong>
+              <small style="display:block;color:var(--muted)">HDFC, SBI, ICICI, Axis, Kotak, PNB</small>
+            </div>
+          </label>
+
+          <label class="pay-method-opt" onclick="selectMethod('express')">
+            <input type="radio" name="payMethod" value="express" style="accent-color:#c45b10">
+            <span class="pay-method-icon">⚡</span>
+            <div>
+              <strong>Koolkarni Express Settlement</strong>
+              <small style="display:block;color:var(--muted)">Instant one-click authorized checkout</small>
+            </div>
+          </label>
+        </div>
+
+        <!-- Dynamic Form Fields according to selected method -->
+        <div id="methodFields" class="pay-form-pane">
+          <!-- Populated by JavaScript -->
+        </div>
+
+        <p class="payment-notice">
+          This development payment option records a local test settlement only. It does not collect card details, charge money, or issue an external carrier ticket or accommodation booking.
+        </p>
+
+        <div id="actionArea">
+          <!-- Button injected here -->
+        </div>
+
+        <div class="security-badge">
+          <span>🔒</span> End-to-end 256-bit SSL encrypted transaction · ACID verified row-level lock
+        </div>
+      </section>
+
+      <!-- Right Column: Order Summary -->
+      <aside class="summary-card" aria-label="Order summary">
+        <h2 style="margin-top:0">Fare Summary</h2>
+        <div id="serviceDetails" style="margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--line)">
+          <!-- Injected service details -->
+        </div>
+
+        <div class="sum-line">
+          <span>Base Fare / Subtotal</span>
+          <strong id="subtotalVal">—</strong>
+        </div>
+        <div class="sum-line">
+          <span>GST / Service Tax (5%)</span>
+          <strong id="taxVal">—</strong>
+        </div>
+        <div class="sum-line sum-total">
+          <span>Total Amount</span>
+          <strong id="totalVal">—</strong>
+        </div>
+        <div style="font-size:0.75rem;color:var(--muted);margin-top:8px">All taxes included. Official invoice provided post settlement.</div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Processing Spinner Overlay -->
+  <div id="processOverlay" class="processing-overlay" style="display:none">
+    <div class="spinner"></div>
+    <h2 id="processText" style="margin:0 0 8px;font-weight:800">Authorizing Settlement…</h2>
+    <p style="color:#ffd58f;margin:0">Contacting banking switch & committing ACID reservation</p>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+      const id = new URLSearchParams(location.search).get('id');
+      const status = document.getElementById('status');
+      const container = document.getElementById('paymentContainer');
+      const methodFields = document.getElementById('methodFields');
+      const actionArea = document.getElementById('actionArea');
+      const serviceDetails = document.getElementById('serviceDetails');
+      const subtotalVal = document.getElementById('subtotalVal');
+      const taxVal = document.getElementById('taxVal');
+      const totalVal = document.getElementById('totalVal');
+      const processOverlay = document.getElementById('processOverlay');
+      const processText = document.getElementById('processText');
+
+      const money = v => `₹${Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+      let currentMethod = 'upi';
+      let bookingData = null;
+
+      window.selectMethod = function(method) {
+        currentMethod = method;
+        document.querySelectorAll('.pay-method-opt').forEach(el => {
+          const radio = el.querySelector('input[type="radio"]');
+          if (radio) {
+            radio.checked = (radio.value === method);
+            el.classList.toggle('selected', radio.checked);
+          }
+        });
+        renderMethodFields();
+      };
+
+      function renderMethodFields() {
+        if (currentMethod === 'upi') {
+          methodFields.innerHTML = `
+            <div class="form-row">
+              <label>Enter Virtual Payment Address (UPI ID)</label>
+              <input type="text" id="upiId" placeholder="username@okhdfcbank or 9822000000@paytm" value="koolkarni.traveler@okhdfc">
+            </div>
+            <div style="text-align:center;font-size:0.82rem;color:var(--muted);margin:8px 0">— OR SCAN SECURE DYNAMIC QR CODE —</div>
+            <div class="qr-mock">
+              <svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#10272d" stroke-width="1.8">
+                <rect width="6" height="6" x="3" y="3" rx="1"/>
+                <rect width="6" height="6" x="15" y="3" rx="1"/>
+                <rect width="6" height="6" x="3" y="15" rx="1"/>
+                <path d="M14 14h2v2h-2zM18 14v4M14 18h4M7 7h.01M17 7h.01M7 17h.01"/>
+              </svg>
+              <div style="font-size:0.8rem;font-weight:700;margin-top:8px">Scan using any UPI App (GPay / PhonePe / BHIM)</div>
+            </div>
+          `;
+        } else if (currentMethod === 'card') {
+          methodFields.innerHTML = `
+            <div class="form-row">
+              <label>Cardholder Name</label>
+              <input type="text" id="cardName" placeholder="Name as printed on card" value="R. S. Koolkarni">
+            </div>
+            <div class="form-row">
+              <label>Card Number</label>
+              <input type="text" id="cardNumber" placeholder="4532 •••• •••• 8912" maxlength="19" value="4532 9821 7734 8912">
+            </div>
+            <div class="card-grid-split">
+              <div class="form-row">
+                <label>Expiry Date</label>
+                <input type="text" id="cardExpiry" placeholder="MM/YY" maxlength="5" value="12/28">
+              </div>
+              <div class="form-row">
+                <label>CVV / CVC</label>
+                <input type="password" id="cardCvv" placeholder="•••" maxlength="4" value="789">
+              </div>
+            </div>
+          `;
+        } else if (currentMethod === 'netbanking') {
+          methodFields.innerHTML = `
+            <div class="form-row">
+              <label>Select Your Bank</label>
+              <select id="bankSelect">
+                <option value="HDFC">HDFC Bank (Popular)</option>
+                <option value="SBI">State Bank of India (SBI)</option>
+                <option value="ICICI">ICICI Bank</option>
+                <option value="AXIS">Axis Bank</option>
+                <option value="KOTAK">Kotak Mahindra Bank</option>
+                <option value="PNB">Punjab National Bank</option>
+              </select>
+            </div>
+            <div style="font-size:0.82rem;color:var(--muted)">You will be seamlessly verified through your bank's secure transaction simulation.</div>
+          `;
+        } else {
+          methodFields.innerHTML = `
+            <div style="display:flex;align-items:center;gap:12px">
+              <span style="font-size:2rem">⚡</span>
+              <div>
+                <strong>Koolkarni 1-Click Fast Settlement</strong>
+                <p style="margin:4px 0 0;font-size:0.85rem;color:var(--muted)">Pre-authorized internal test checkout. Instantly confirms inventory without typing details.</p>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      async function processPayment(button) {
+        if (!confirm('This records an internal test settlement. No money will be charged. Continue?')) return;
+        button.disabled = true;
+        processOverlay.style.display = 'flex';
+        processText.textContent = 'Processing Payment…';
+
+        try {
+          // Slight realistic progress transition
+          await new Promise(r => setTimeout(r, 600));
+          processText.textContent = 'Verifying Bank Authorization…';
+
+          const result = await fetch(`/api/v1/bookings/${encodeURIComponent(id)}/pay`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode: 'demo', method: currentMethod })
+          });
+          const body = await result.json();
+          if (!result.ok) throw Error(body.error || 'Settlement could not be recorded');
+
+          processText.textContent = 'Payment Complete! Issuing Ticket…';
+          await new Promise(r => setTimeout(r, 400));
+          location.href = `booking-view.html?id=${encodeURIComponent(id)}`;
+        } catch (error) {
+          processOverlay.style.display = 'none';
+          status.textContent = error.message;
+          button.disabled = false;
+        }
+      }
+
+      async function load() {
+        if (!id) {
+          status.textContent = 'Open this page from a booking request to review payment options.';
+          return;
+        }
+        try {
+          const response = await fetch(`/api/v1/bookings/${encodeURIComponent(id)}`, { credentials: 'same-origin' });
+          const data = await response.json();
+          if (response.status === 401) {
+            location.href = 'login.html?next=bookings';
+            return;
+          }
+          if (!response.ok) throw Error(data.error || 'Reservation could not be loaded');
+
+          bookingData = data;
+          const b = data.booking;
+
+          container.hidden = false;
+          status.textContent = '';
+
+          // Service Summary Details
+          if (data.hotel) {
+            serviceDetails.innerHTML = `
+              <div style="font-size:0.8rem;text-transform:uppercase;color:var(--muted);font-weight:700">Stay Reservation</div>
+              <strong style="font-size:1.15rem;display:block;margin:2px 0 4px">${data.hotel.name}</strong>
+              <div style="font-size:0.85rem;color:var(--muted)">${data.hotel.room_type} · ${data.hotel.check_in} to ${data.hotel.check_out}</div>
+              <div style="font-size:0.85rem;color:var(--muted)">Ref: <strong>${b.reference}</strong></div>
+            `;
+          } else if (data.transport) {
+            const t = data.transport;
+            serviceDetails.innerHTML = `
+              <div style="font-size:0.8rem;text-transform:uppercase;color:var(--muted);font-weight:700">${t.mode} Journey</div>
+              <strong style="font-size:1.15rem;display:block;margin:2px 0 4px">${t.service_name}</strong>
+              <div style="font-size:0.85rem;color:var(--muted)">${t.source} ➔ ${t.destination}</div>
+              <div style="font-size:0.85rem;color:var(--muted)">Ref: <strong>${b.reference}</strong></div>
+            `;
+          }
+
+          subtotalVal.textContent = money(b.subtotal);
+          taxVal.textContent = money(b.tax);
+          totalVal.textContent = money(b.total);
+
+          renderMethodFields();
+
+          actionArea.innerHTML = '';
+          if (b.status === 'pending' && b.payment_status === 'unpaid') {
+            const button = document.createElement('button');
+            button.className = 'pay-btn-submit';
+            button.innerHTML = `Pay & Confirm ${money(b.total)}`;
+            button.onclick = () => processPayment(button);
+            actionArea.append(button);
+          } else {
+            const notice = document.createElement('p');
+            notice.style.fontWeight = '750';
+            notice.style.color = '#15803d';
+            notice.textContent = b.status === 'confirmed'
+              ? 'This internal reservation is confirmed. No external booking has been made.'
+              : 'No payment action is available for this reservation.';
+            actionArea.append(notice);
+          }
+
+          const backLink = document.createElement('a');
+          backLink.className = 'button secondary';
+          backLink.href = `booking-view.html?id=${encodeURIComponent(id)}`;
+          backLink.textContent = 'View reservation details';
+          backLink.style.display = 'inline-block';
+          backLink.style.marginTop = '10px';
+          backLink.style.width = '100%';
+          backLink.style.textAlign = 'center';
+          backLink.style.boxSizing = 'border-box';
+          actionArea.append(backLink);
+
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      }
+
+      load();
+    })();
+  </script>
+  <script src="chat.js" defer></script>
+  <script src="nav.js" defer></script>
+</body>
+</html>

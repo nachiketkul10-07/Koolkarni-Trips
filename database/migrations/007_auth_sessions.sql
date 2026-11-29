@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS auth_sessions (token_hash CHAR(64) PRIMARY KEY, user_id BIGINT UNSIGNED NOT NULL, expires_at DATETIME NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX ix_auth_session_expiry(expires_at), FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE);

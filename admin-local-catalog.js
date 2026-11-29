@@ -1,0 +1,5 @@
+(()=>{
+ const panel=document.getElementById('localCatalog');if(!panel)return;
+ const status=panel.querySelector('[data-status]'),grid=panel.querySelector('[data-metrics]'),runs=panel.querySelector('[data-runs]');
+ fetch('/api/v1/admin/local-catalog',{credentials:'same-origin'}).then(async response=>{const data=await response.json();if(!response.ok)throw Error(data.error||'Catalog summary unavailable');grid.replaceChildren();for(const [name,value]of Object.entries(data.catalog||{})){const card=document.createElement('article'),title=document.createElement('h3'),count=document.createElement('p');title.textContent=name.replaceAll(/([A-Z])/g,' $1');count.textContent=Number(value).toLocaleString('en-IN');card.append(title,count);grid.append(card)}runs.textContent=(data.runs||[]).map(run=>`${run.version} · ${run.status} · ${run.places_seen} places · ${run.records_created} changes`).join(' | ')||'No catalogue run recorded yet.';status.textContent=data.notice||'Internal catalogue status loaded.'}).catch(error=>{status.textContent=error.message});
+})();

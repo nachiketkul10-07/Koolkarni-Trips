@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Stays & Luxury Villas · Koolkarni Trips</title>
+  <link rel="stylesheet" href="brand.css">
+  <style>
+    main {
+      max-width: 1180px;
+      margin: clamp(24px, 4vw, 56px) auto;
+      padding: 0 18px;
+    }
+
+    .stay-hero {
+      background: linear-gradient(135deg, #071820 0%, #113842 55%, #186070 100%);
+      color: #fff6dd;
+      padding: clamp(28px, 4vw, 44px);
+      border-radius: var(--radius-xl);
+      margin-bottom: 28px;
+      box-shadow: var(--shadow-md);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .stay-hero h1 {
+      color: #fff8e8 !important;
+      font-size: clamp(2rem, 3.8vw, 3rem);
+      margin: 0 0 10px;
+    }
+
+    .stay-hero p {
+      color: rgba(255, 248, 232, 0.85);
+      margin: 0;
+      max-width: 650px;
+      font-size: 1.02rem;
+      line-height: 1.6;
+    }
+
+    .stay-search {
+      background: var(--surface);
+      padding: clamp(24px, 3.5vw, 38px);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-md);
+      border: 1px solid var(--card-border);
+      margin-bottom: 32px;
+    }
+
+    .stay-search h2 {
+      margin: 0 0 8px;
+      font-size: 1.5rem;
+    }
+
+    .stay-search p.subtitle {
+      color: var(--muted);
+      margin: 0 0 24px;
+      font-size: 0.95rem;
+    }
+
+    .property {
+      background: var(--surface);
+      padding: clamp(20px, 3vw, 32px);
+      margin: 20px 0;
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-sm);
+      border: 1px solid var(--card-border);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .property:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .property h2 {
+      margin-top: 0;
+      font-size: 1.4rem;
+      color: var(--midnight);
+    }
+
+    .property-gallery {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      margin: 16px 0;
+      padding-bottom: 6px;
+    }
+
+    .property-photo {
+      flex: 0 0 min(70%, 360px);
+      width: min(70%, 360px);
+      height: 220px;
+      object-fit: cover;
+      border-radius: var(--radius-lg);
+      background: #e8e4d8;
+    }
+
+    .property-photo-placeholder {
+      display: grid;
+      place-items: center;
+      flex: 0 0 min(70%, 360px);
+      height: 220px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(145deg, #e9eee9, #d7e2df);
+      color: #415b5c;
+    }
+
+    .property-facts {
+      font-weight: 500;
+      color: var(--midnight);
+      margin: 6px 0;
+      font-size: 0.95rem;
+    }
+
+    .property-description {
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.5;
+      margin: 8px 0 12px;
+    }
+
+    .price-details {
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--midnight);
+      margin: 8px 0;
+    }
+
+    .data-note {
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.45;
+    }
+
+    .status {
+      min-height: 1.6em;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 16px 0;
+    }
+
+    #results {
+      display: grid;
+      gap: 20px;
+    }
+
+    .empty-state {
+      border: 2px dashed var(--line);
+      padding: 36px;
+      text-align: center;
+      border-radius: var(--radius-xl);
+      background: rgba(0, 0, 0, 0.01);
+    }
+  </style>
+</head>
+<body>
+  <header data-site-nav></header>
+
+  <main>
+    <section class="stay-hero">
+      <span class="kt-tagline">✦ Direct Accommodation Catalog</span>
+      <h1>Find a Place to Stay</h1>
+      <p>Search verified internal room inventory and configured accommodation providers across India. Instant reservations, transparent rates, and genuine local photographs.</p>
+    </section>
+
+    <!-- STAY SEARCH & FILTER PANEL -->
+    <section class="stay-search">
+      <h2>Search Available Accommodations</h2>
+      <p class="subtitle">Search approved in-app rooms and configured accommodation providers. Mapped directory places are identified separately and never shown as available rooms.</p>
+
+      <form id="search" class="hotels-filter-form">
+        <!-- Main Search Parameters -->
+        <div class="stay-fields-row">
+          <label style="grid-column: span 1;">Destination
+            <input id="destination" data-place-search list="cities" autocomplete="off" required placeholder="City or region (e.g. Goa)">
+            <datalist id="cities"></datalist>
+          </label>
+          <label>Check-in
+            <input id="checkIn" type="date" required>
+          </label>
+          <label>Check-out
+            <input id="checkOut" type="date" required>
+          </label>
+          <label>Adults
+            <input id="guests" type="number" min="1" max="30" value="2" required>
+          </label>
+          <label>Rooms
+            <input id="rooms" type="number" min="1" max="20" value="1" required>
+          </label>
+          <label>Property Type
+            <select id="propertyType">
+              <option value="">Any type</option>
+              <option>Hotel</option>
+              <option>Villa</option>
+              <option>Resort</option>
+              <option>Homestay</option>
+              <option>Apartment</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- Filters & Sorting Row -->
+        <div class="filters-sort-row">
+          <label>Maximum Nightly Budget (₹)
+            <input id="maxNightly" type="number" min="1" step="100" placeholder="No limit (e.g. 5000)">
+          </label>
+          <label>Minimum Verified Rating
+            <input id="minRating" type="number" min="1" max="10" step=".1" placeholder="Any rating (e.g. 4.0)">
+          </label>
+          <label>Sort By
+            <select id="sort">
+              <option value="relevance">Relevance</option>
+              <option value="price">Price: Low to High</option>
+              <option value="rating">Rating: High to Low</option>
+              <option value="distance">Distance</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- Amenities Checkbox Badges -->
+        <div class="amenities-container">
+          <strong style="font-size:0.92rem;color:var(--ink)">Filter by Amenities & Facilities:</strong>
+          <div class="amenities-pills">
+            <label class="pill-checkbox"><input type="checkbox" name="amenity" value="pool"> <span>🏊 Swimming pool</span></label>
+            <label class="pill-checkbox"><input type="checkbox" name="amenity" value="wifi"> <span>📶 Wi-Fi</span></label>
+            <label class="pill-checkbox"><input type="checkbox" name="amenity" value="air conditioning"> <span>❄️ Air conditioning</span></label>
+            <label class="pill-checkbox"><input type="checkbox" name="amenity" value="parking"> <span>🅿️ Parking</span></label>
+            <label class="pill-checkbox"><input type="checkbox" name="amenity" value="breakfast"> <span>☕ Breakfast</span></label>
+            <label class="pill-checkbox"><input type="checkbox" name="amenity" value="kitchen"> <span>🍳 Kitchen</span></label>
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="search-actions">
+          <button type="submit" class="button">Search stays</button>
+          <button type="reset" class="button secondary">Clear filters</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Results Status & Listing Stream -->
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <section id="results" aria-live="polite"></section>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const today = new Date();
+    today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+    const min = today.toISOString().slice(0, 10);
+    $('checkIn').min = min;
+    $('checkOut').min = min;
+    const q = new URLSearchParams(location.search);
+
+    for (const k of ['destination', 'checkIn', 'checkOut', 'guests', 'rooms', 'propertyType', 'maxNightly', 'minRating', 'sort']) {
+      if (q.has(k)) $(k).value = q.get(k);
+    }
+
+    if (q.has('amenities')) {
+      const activeAmenities = q.get('amenities').split(',');
+      for (const box of document.querySelectorAll('input[name=amenity]')) {
+        box.checked = activeAmenities.includes(box.value);
+      }
+    }
+
+    $('checkIn').addEventListener('change', () => {
+      $('checkOut').min = $('checkIn').value;
+      if ($('checkOut').value <= $('checkIn').value) {
+        $('checkOut').value = '';
+      }
+    });
+
+    $('search').addEventListener('submit', e => {
+      e.preventDefault();
+      if ($('checkOut').value <= $('checkIn').value) {
+        $('status').textContent = 'Check-out must be after check-in.';
+        return;
+      }
+      const values = Object.fromEntries(
+        ['destination', 'checkIn', 'checkOut', 'guests', 'rooms', 'propertyType', 'maxNightly', 'minRating', 'sort'].map(k => [k, $(k).value])
+      );
+      values.amenities = [...document.querySelectorAll('input[name=amenity]:checked')].map(x => x.value).join(',');
+      for (const [key, value] of Object.entries(values)) {
+        if (!value && !['destination', 'checkIn', 'checkOut', 'guests', 'rooms'].includes(key)) {
+          delete values[key];
+        }
+      }
+      location.search = new URLSearchParams(values);
+    });
+  </script>
+  <script src="places.js" defer></script>
+  <script src="hotel-results.js"></script>
+  <script src="chat.js" defer></script>
+  <script src="nav.js" defer></script>
+</body>
+</html>
