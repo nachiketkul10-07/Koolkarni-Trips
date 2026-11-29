@@ -159,6 +159,7 @@ async function ensurePostgresInitialized(pool) {
     await pool.query("ALTER TABLE IF EXISTS providers ADD COLUMN IF NOT EXISTS operator_id BIGINT");
     await pool.query("ALTER TABLE IF EXISTS locations ADD COLUMN IF NOT EXISTS state_id BIGINT");
     await pool.query("ALTER TABLE IF EXISTS payments ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP");
+    await pool.query("ALTER TABLE IF EXISTS refunds ADD COLUMN IF NOT EXISTS payment_id BIGINT");
     await pool.query("ALTER TABLE IF EXISTS hotel_reviews ADD COLUMN IF NOT EXISTS booking_id BIGINT, ADD COLUMN IF NOT EXISTS review_text TEXT");
     await pool.query("ALTER TABLE IF EXISTS user_profiles ADD COLUMN IF NOT EXISTS display_name VARCHAR(120), ADD COLUMN IF NOT EXISTS phone VARCHAR(30), ADD COLUMN IF NOT EXISTS preferred_currency VARCHAR(8) DEFAULT 'INR', ADD COLUMN IF NOT EXISTS date_of_birth DATE, ADD COLUMN IF NOT EXISTS gender VARCHAR(30), ADD COLUMN IF NOT EXISTS nationality VARCHAR(80), ADD COLUMN IF NOT EXISTS address VARCHAR(500), ADD COLUMN IF NOT EXISTS emergency_contact_name VARCHAR(120), ADD COLUMN IF NOT EXISTS emergency_contact_phone VARCHAR(30)");
     await pool.query("CREATE TABLE IF NOT EXISTS admin_audit_log (id BIGSERIAL PRIMARY KEY, admin_id BIGINT, action VARCHAR(60), entity_type VARCHAR(40), entity_id BIGINT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
