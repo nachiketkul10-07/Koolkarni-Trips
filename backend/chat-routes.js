@@ -81,15 +81,44 @@ function placePhrases(text) {
   return [...new Set(phrases)].slice(0, 100);
 }
 
+const INDIC_PLACE_MAP = {
+  'पुणे': 'Pune', 'मुंबई': 'Mumbai', 'बंबई': 'Mumbai', 'दिल्ली': 'Delhi', 'नवी दिल्ली': 'New Delhi', 'नई दिल्ली': 'New Delhi',
+  'गोवा': 'Goa', 'जयपूर': 'Jaipur', 'जयपुर': 'Jaipur', 'नाशिक': 'Nashik', 'नासिक': 'Nashik',
+  'नागपूर': 'Nagpur', 'नागपुर': 'Nagpur', 'कोल्हापूर': 'Kolhapur', 'कोल्हापुर': 'Kolhapur',
+  'बेंगळुरू': 'Bengaluru', 'बेंगलुरु': 'Bengaluru', 'हैदराबाद': 'Hyderabad', 'चेन्नई': 'Chennai',
+  'कोलकाता': 'Kolkata', 'अहमदाबाद': 'Ahmedabad', 'उदयपूर': 'Udaipur', 'उदयपुर': 'Udaipur',
+  'मनाली': 'Manali', 'सुरत': 'Surat', 'सूरत': 'Surat', 'वाराणसी': 'Varanasi', 'लखनऊ': 'Lucknow',
+  'शिर्डी': 'Shirdi', 'लोणावळा': 'Lonavala', 'औरंगाबाद': 'Aurangabad', 'सोलापूर': 'Solapur',
+  'सातारा': 'Satara', 'अहमदनगर': 'Ahmadnagar', 'ठाणे': 'Thane', 'कोची': 'Kochi'
+};
+
 async function catalogPlaceMentions(pool, text) {
-  const phrases = placePhrases(text);
-  if (!phrases.length) return [];
+  const rawPhrases = placePhrases(text);
+  if (!rawPhrases.length) return [];
+  const indicBackMap = new Map();
+  const expanded = new Set();
+  for (const p of rawPhrases) {
+    expanded.add(p);
+    expanded.add(p.replace(/\b[a-z]/g, c => c.toUpperCase()));
+    const mapped = INDIC_PLACE_MAP[p];
+    if (mapped) {
+      expanded.add(mapped);
+      indicBackMap.set(mapped.toLowerCase(), p);
+    }
+  }
+  const phrases = [...expanded].slice(0, 120);
   const marks = phrases.map(() => '?').join(',');
   const [names] = await pool.execute(`SELECT geoname_id id,name,ascii_name asciiName,country_code countryCode,country_name countryName,admin1_code admin1Code,admin1_name admin1Name,latitude,longitude,population,name matchedName FROM real_places WHERE name IN (${marks}) OR ascii_name IN (${marks}) ORDER BY population DESC LIMIT 100`, [...phrases, ...phrases]);
   const [aliases] = await pool.execute(`SELECT p.geoname_id id,p.name,p.ascii_name asciiName,p.country_code countryCode,p.country_name countryName,p.admin1_code admin1Code,p.admin1_name admin1Name,p.latitude,p.longitude,p.population,a.alias_name matchedName FROM real_places p JOIN real_place_aliases a ON a.geoname_id=p.geoname_id WHERE a.alias_name IN (${marks}) ORDER BY p.population DESC LIMIT 100`, phrases);
   const found = [];
+  const lowerText = String(text || '').toLowerCase();
   for (const row of [...names, ...aliases]) {
-    const needle = String(row.matchedName || row.name).toLowerCase(), at = String(text || '').toLowerCase().indexOf(needle);
+    let needle = String(row.matchedName || row.name).toLowerCase();
+    let at = lowerText.indexOf(needle);
+    if (at < 0 && indicBackMap.has(needle)) {
+      needle = indicBackMap.get(needle);
+      at = lowerText.indexOf(needle);
+    }
     if (at < 0) continue;
     found.push({ ...row, start: at, end: at + needle.length, matched: needle });
   }
@@ -569,7 +598,21 @@ function localReply(facts, prompt) {
           '\n\nबुकिंग के लिए Journeys पेज पर अपनी सीट चुनें।' :
           '\n\nOpen Journeys to review departure details and seat inventory before submitting a request.';
 
-        return header + rows.slice(0,6).map(x => `• ${x.mode.toUpperCase()} · ${x.provider} ${x.service_name} — ${x.source} to ${x.destination}, ${dateTime(x.departure_at)}, ${money(x.fare)} (${x.fare_class})${x.dataSource==='internal'?' · internal catalogue':''}`).join('\n') + footer;
+        const cheapest = [...rows].sort((a, b) => Number(a.fare) - Number(b.fare))[0];
+        const earliest = [...rows].sort((a, b) => new Date(a.departure_at) - new Date(b.departure_at))[0];
+        const insight = cheapest && earliest
+          ? (lang === 'mr'
+              ? `💡 **स्मार्ट विश्लेषण:** सर्वात स्वस्त पर्याय **${money(cheapest.fare)}** (${cheapest.service_name}) असून पहिले प्रस्थान **${dateTime(earliest.departure_at)}** वाजता आहे.\n\n`
+              : lang === 'hi'
+              ? `💡 **स्मार्ट विश्लेषण:** सबसे किफ़ायती विकल्प **${money(cheapest.fare)}** (${cheapest.service_name}) है और पहली रवानगी **${dateTime(earliest.departure_at)}** पर है।\n\n`
+              : lang === 'hinglish'
+              ? `💡 **Smart Analysis:** Sabse sasta option **${money(cheapest.fare)}** (${cheapest.service_name}) hai aur sabse pehla departure **${dateTime(earliest.departure_at)}** par hai.\n\n`
+              : lang === 'minglish'
+              ? `💡 **Smart Analysis:** Saglyat swast option **${money(cheapest.fare)}** (${cheapest.service_name}) ahe ani pahila departure **${dateTime(earliest.departure_at)}** la ahe.\n\n`
+              : `💡 **Smart Analysis:** Cheapest option is **${money(cheapest.fare)}** (${cheapest.service_name}), while earliest departure is **${dateTime(earliest.departure_at)}**.\n\n`)
+          : '';
+
+        return header + insight + rows.slice(0,6).map(x => `• ${x.mode.toUpperCase()} · ${x.provider} ${x.service_name} — ${x.source} to ${x.destination}, ${dateTime(x.departure_at)}, ${money(x.fare)} (${x.fare_class})${x.dataSource==='internal'?' · internal catalogue':''}`).join('\n') + footer;
       }
     case 'hotels_dates_required':
       if (!rows.length) return `I don’t have a verified property or room offer to show for ${facts.destination}. I can search again when an authorized accommodation provider is connected, or you can check approved in-app inventory from the Stays page.`;

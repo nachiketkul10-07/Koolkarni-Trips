@@ -67,9 +67,10 @@ export default function CheckoutPage() {
           if (!hRes.ok) throw new Error(hData.error || 'Hotel not found');
           if (!mounted) return;
           setHotel(hData.hotel);
-          setRoomTypes(hData.roomTypes || []);
-          if (!roomTypeIdParam && hData.roomTypes?.length) {
-            setSelectedRoomTypeId(String(hData.roomTypes[0].id));
+          const loadedRooms = hData.roomTypes || hData.hotel?.rooms || [];
+          setRoomTypes(loadedRooms);
+          if ((!roomTypeIdParam || !loadedRooms.some((r) => String(r.id) === String(roomTypeIdParam))) && loadedRooms.length) {
+            setSelectedRoomTypeId(String(loadedRooms[0].id));
           }
           const gCount = Math.max(1, Number(searchParams.get('guests') || 2));
           setGuestNames(Array.from({ length: Math.min(gCount, 6) }, () => ''));
