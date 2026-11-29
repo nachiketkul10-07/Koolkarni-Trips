@@ -2,7 +2,7 @@
 const crypto=require('node:crypto');
 
 module.exports=function registerLocalPaymentRoutes(app,{pool,auth}){
-  const enabled=()=>process.env.NODE_ENV!=='production'&&process.env.ENABLE_TEST_PAYMENTS!=='false';
+  const enabled=()=>process.env.ENABLE_TEST_PAYMENTS==='true'||(process.env.NODE_ENV!=='production'&&process.env.ENABLE_TEST_PAYMENTS!=='false');
   async function internalBooking(connection,booking){
     if(booking.type==='hotel'){
       const [[row]]=await connection.execute('SELECT h.data_source FROM hotel_booking_details d JOIN hotels h ON h.id=d.hotel_id WHERE d.booking_id=?',[booking.id]);

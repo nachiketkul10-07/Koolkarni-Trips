@@ -48,7 +48,8 @@ function translateSql(rawSql, rawParams = []) {
   sql = sql.replace(/MAX\(\s*([^)]+?=[^)]+?)\s*\)/gi, 'MAX(CASE WHEN $1 THEN 1 ELSE 0 END)');
   sql = sql.replace(/DATE_ADD\(\s*NOW\(\)\s*,\s*INTERVAL\s+(\d+)\s+DAY\s*\)/gi, "(NOW() + INTERVAL '$1 days')");
   sql = sql.replace(/DATE_ADD\(\s*(\$\d+)\s*,\s*INTERVAL\s+(\d+)\s+DAY\s*\)/gi, "($1::timestamp + INTERVAL '$2 days')");
-  sql = sql.replace(/DATE_FORMAT\(\s*([^,]+?)\s*,\s*'%Y-%m-%d'\s*\)/gi, "TO_CHAR($1, 'YYYY-MM-DD')");
+  sql = sql.replace(/DATE_FORMAT\(\s*([^,]+?)\s*,\s*['"]%Y-%m-%d['"]\s*\)/gi, "TO_CHAR($1, 'YYYY-MM-DD')");
+  sql = sql.replace(/\bCURDATE\(\s*\)/gi, 'CURRENT_DATE');
   sql = sql.replace(/\)\s+day\b/gi, ') AS day');
   sql = sql.replace(/\bDATE\(\s*([a-zA-Z0-9_.]+)\s*\)/g, '($1)::date');
   sql = sql.replace(/\bDATABASE\(\)/gi, "'public'");
@@ -96,6 +97,12 @@ function translateSql(rawSql, rawParams = []) {
       sql += ' ON CONFLICT (internal_key) DO UPDATE SET internal_key = EXCLUDED.internal_key RETURNING id';
     } else if (/transport_trips/i.test(sql) && /internal_key/i.test(sql)) {
       sql += ' ON CONFLICT (internal_key) DO UPDATE SET internal_key = EXCLUDED.internal_key RETURNING id';
+    } else if (/INTO\s+user_profiles\b/i.test(sql)) {
+      sql += ' ON CONFLICT (user_id) DO UPDATE SET display_name=EXCLUDED.display_name, phone=EXCLUDED.phone, preferred_currency=EXCLUDED.preferred_currency, date_of_birth=EXCLUDED.date_of_birth, gender=EXCLUDED.gender, nationality=EXCLUDED.nationality, address=EXCLUDED.address, emergency_contact_name=EXCLUDED.emergency_contact_name, emergency_contact_phone=EXCLUDED.emergency_contact_phone';
+    } else if (/INTO\s+operator_profiles\b/i.test(sql)) {
+      sql += ' ON CONFLICT (user_id) DO UPDATE SET business_name=EXCLUDED.business_name, approval_status=EXCLUDED.approval_status';
+    } else if (/INTO\s+locations\b/i.test(sql)) {
+      sql += ' ON CONFLICT (city, state, country) DO NOTHING RETURNING id';
     } else {
       sql += ' ON CONFLICT DO NOTHING RETURNING id';
     }
@@ -148,6 +155,15 @@ async function ensurePostgresInitialized(pool) {
     await pool.query("ALTER TABLE IF EXISTS real_airports ADD COLUMN IF NOT EXISTS municipality VARCHAR(200), ADD COLUMN IF NOT EXISTS iso_region VARCHAR(40)");
     await pool.query("ALTER TABLE IF EXISTS hotels ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS source_note VARCHAR(500)");
     await pool.query("ALTER TABLE IF EXISTS hotel_images ADD COLUMN IF NOT EXISTS relative_path VARCHAR(300), ADD COLUMN IF NOT EXISTS image_kind VARCHAR(60) DEFAULT 'exterior'");
+    await pool.query("ALTER TABLE IF EXISTS transport_booking_details ADD COLUMN IF NOT EXISTS fare_class VARCHAR(80)");
+    await pool.query("ALTER TABLE IF EXISTS providers ADD COLUMN IF NOT EXISTS operator_id BIGINT");
+    await pool.query("ALTER TABLE IF EXISTS locations ADD COLUMN IF NOT EXISTS state_id BIGINT");
+    await pool.query("ALTER TABLE IF EXISTS payments ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP");
+    await pool.query("ALTER TABLE IF EXISTS hotel_reviews ADD COLUMN IF NOT EXISTS booking_id BIGINT, ADD COLUMN IF NOT EXISTS review_text TEXT");
+    await pool.query("ALTER TABLE IF EXISTS user_profiles ADD COLUMN IF NOT EXISTS display_name VARCHAR(120), ADD COLUMN IF NOT EXISTS phone VARCHAR(30), ADD COLUMN IF NOT EXISTS preferred_currency VARCHAR(8) DEFAULT 'INR', ADD COLUMN IF NOT EXISTS date_of_birth DATE, ADD COLUMN IF NOT EXISTS gender VARCHAR(30), ADD COLUMN IF NOT EXISTS nationality VARCHAR(80), ADD COLUMN IF NOT EXISTS address VARCHAR(500), ADD COLUMN IF NOT EXISTS emergency_contact_name VARCHAR(120), ADD COLUMN IF NOT EXISTS emergency_contact_phone VARCHAR(30)");
+    await pool.query("CREATE TABLE IF NOT EXISTS admin_audit_log (id BIGSERIAL PRIMARY KEY, admin_id BIGINT, action VARCHAR(60), entity_type VARCHAR(40), entity_id BIGINT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
+    await pool.query("CREATE TABLE IF NOT EXISTS amenities (id SERIAL PRIMARY KEY, name VARCHAR(80) UNIQUE NOT NULL)");
+    await pool.query("CREATE TABLE IF NOT EXISTS hotel_amenities (hotel_id BIGINT NOT NULL REFERENCES hotels(id) ON DELETE CASCADE, amenity_id INT NOT NULL REFERENCES amenities(id) ON DELETE CASCADE, PRIMARY KEY (hotel_id, amenity_id))");
     await pool.query(
       `INSERT INTO real_places(geoname_id, name, ascii_name, country_code, country_name, admin1_name, latitude, longitude, population)
        VALUES(1260607, 'Panjim', 'Panjim', 'IN', 'India', 'Goa', 15.4909, 73.8278, 114759) ON CONFLICT DO NOTHING`
