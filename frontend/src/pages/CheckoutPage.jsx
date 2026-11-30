@@ -253,6 +253,19 @@ export default function CheckoutPage() {
                   {hotel.address || hotel.city}
                 </p>
 
+                {hotel.images?.length > 0 && (
+                  <div style={{ display: 'flex', gap: 10, overflowX: 'auto', marginTop: 14, paddingBottom: 4 }}>
+                    {hotel.images.slice(0, 4).map((im, i) => (
+                      <div key={im.url + i} style={{ position: 'relative', flex: '0 0 180px', height: 112, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--kt-border)' }}>
+                        <img src={im.url} alt={im.caption || hotel.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <span style={{ position: 'absolute', bottom: 6, left: 6, background: 'rgba(7,24,32,0.78)', color: '#fff', fontSize: '0.68rem', fontWeight: 700, padding: '2px 7px', borderRadius: 999 }}>
+                          {/room/i.test(String(im.kind || im.caption || '')) ? 'Room Photo' : 'Property'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginTop: 18, padding: 16, borderRadius: 14, background: 'var(--kt-soft-surface)' }}>
                   <div>
                     <label style={lbl}>Check-in</label>

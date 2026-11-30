@@ -24,6 +24,7 @@ export default function HotelsPage() {
   const [error, setError] = useState('');
   const [hotels, setHotels] = useState([]);
   const [searched, setSearched] = useState(false);
+  const [cardImgIdx, setCardImgIdx] = useState({});
 
   const fetchHotels = async (paramsObj) => {
     setLoading(true);
@@ -181,7 +182,12 @@ export default function HotelsPage() {
       {!loading && !error && hotels.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gap: 20 }}>
           {hotels.map((h, idx) => {
-            const imgUrl = h.images?.[0]?.url || '/images/hotel1.jpeg';
+            const cardKey = `${h.id}-${h.roomTypeId || idx}`;
+            const imgs = (h.images && h.images.length) ? h.images : [{ url: '/images/hotel1.jpeg', kind: 'PROPERTY_PHOTO', caption: h.name }];
+            const activeIdx = Math.min(cardImgIdx[cardKey] || 0, imgs.length - 1);
+            const activeImg = imgs[activeIdx] || imgs[0];
+            const imgUrl = activeImg?.url || '/images/hotel1.jpeg';
+            const isRoomPhoto = /room/i.test(String(activeImg?.kind || activeImg?.caption || ''));
             let amenities = [];
             if (Array.isArray(h.amenities)) amenities = h.amenities;
             else if (typeof h.amenities === 'string') {
@@ -190,7 +196,7 @@ export default function HotelsPage() {
 
             return (
               <motion.article
-                key={`${h.id}-${h.roomTypeId || idx}`}
+                key={cardKey}
                 initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3, delay: Math.min(idx * 0.04, 0.25) }}
@@ -198,8 +204,61 @@ export default function HotelsPage() {
                 style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
               >
                 <div>
-                  <div style={{ position: 'relative', height: 200 }}>
-                    <img src={imgUrl} alt={h.name} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <div style={{ position: 'relative', height: 205 }}>
+                    <img src={imgUrl} alt={activeImg?.caption || h.name} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: 10,
+                        left: 10,
+                        background: isRoomPhoto ? 'rgba(217, 119, 6, 0.92)' : 'rgba(7, 24, 32, 0.78)',
+                        color: '#fff',
+                        padding: '3px 9px',
+                        borderRadius: 999,
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                      }}
+                    >
+                      {isRoomPhoto ? 'Room Interior' : 'Property View'}
+                    </span>
+                    {imgs.length > 1 && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          bottom: 10,
+                          right: 10,
+                          display: 'flex',
+                          gap: 5,
+                          background: 'rgba(7, 24, 32, 0.72)',
+                          padding: 4,
+                          borderRadius: 10,
+                        }}
+                      >
+                        {imgs.slice(0, 4).map((im, iIdx) => (
+                          <button
+                            key={im.url + iIdx}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setCardImgIdx((prev) => ({ ...prev, [cardKey]: iIdx }));
+                            }}
+                            title={/room/i.test(String(im.kind || im.caption || '')) ? 'View Room Photo' : 'View Property Photo'}
+                            style={{
+                              width: 34,
+                              height: 26,
+                              padding: 0,
+                              borderRadius: 6,
+                              overflow: 'hidden',
+                              border: activeIdx === iIdx ? '2px solid #fbbf24' : '1px solid rgba(255,255,255,0.45)',
+                              cursor: 'pointer',
+                              background: '#000',
+                            }}
+                          >
+                            <img src={im.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     {h.rating && (
                       <span
                         style={{
