@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { Bus, Train, Plane, Star, Clock, Users, Eye, ArrowRight, Sparkles } from 'lucide-react';
 import PlaceAutocomplete from '../components/PlaceAutocomplete';
 import { EmptySearchIllustration } from '../components/TravelIllustrations';
+import VisualSeatMap from '../components/VisualSeatMap';
 
 const BUS_EXTERIORS = [
   '/images/bus1.jpeg', '/images/bus2.jpeg', '/images/bus3.jpeg', '/images/bus5.jpeg',
@@ -45,6 +46,7 @@ function TripCard({ trip, index }) {
   const navigate = useNavigate();
   const [showInside, setShowInside] = useState(false);
   const [seats, setSeats] = useState([]);
+  const [seatMapOpen, setSeatMapOpen] = useState(false);
   const [selectedSeat, setSelectedSeat] = useState('');
   const [passengerCount, setPassengerCount] = useState(1);
   const [passengerName, setPassengerName] = useState('');
@@ -56,7 +58,7 @@ function TripCard({ trip, index }) {
       fetch(`/api/v1/trips/${encodeURIComponent(trip.id)}/seats`)
         .then((r) => (r.ok ? r.json() : { seats: [] }))
         .then((d) => {
-          if (mounted) setSeats((d.seats || []).filter((s) => s.available));
+          if (mounted) setSeats(d.seats || []);
         })
         .catch(() => {});
     }
@@ -258,19 +260,31 @@ function TripCard({ trip, index }) {
               {nameError && <small style={{ color: 'var(--kt-danger)', fontWeight: 700 }}>{nameError}</small>}
             </div>
 
-            <select
-              className="ui-select"
-              value={selectedSeat}
-              onChange={(e) => setSelectedSeat(e.target.value)}
-              aria-label="Select seat"
+            <button
+              type="button"
+              onClick={() => setSeatMapOpen(true)}
+              className="ui-btn-secondary"
+              style={{
+                padding: '10px 14px',
+                borderRadius: 12,
+                fontSize: '0.86rem',
+                fontWeight: 700,
+                borderColor: selectedSeat ? '#10b981' : undefined,
+                color: selectedSeat ? '#059669' : undefined,
+              }}
             >
-              <option value="">Auto-assign seat</option>
-              {seats.slice(0, 40).map((s) => (
-                <option key={s.seat_number} value={s.seat_number}>
-                  {s.seat_number} · {s.seat_class}
-                </option>
-              ))}
-            </select>
+              {selectedSeat ? 'Seat Selected ✓' : 'Select Seat Map'}
+            </button>
+
+            <VisualSeatMap
+              open={seatMapOpen}
+              onClose={() => setSeatMapOpen(false)}
+              mode={trip.mode}
+              serviceName={trip.service_name}
+              seats={seats}
+              selectedSeat={selectedSeat}
+              onSelectSeat={setSelectedSeat}
+            />
 
             <button type="button" onClick={handleBook} className="ui-btn-primary" style={{ padding: '11px 16px' }}>
               <span>Book Seat</span>

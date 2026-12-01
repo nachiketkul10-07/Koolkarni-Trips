@@ -10,6 +10,7 @@ import TransportPage from './pages/TransportPage';
 import HotelsPage from './pages/HotelsPage';
 import CheckoutPage from './pages/CheckoutPage';
 import PaymentPage from './pages/PaymentPage';
+import MobilePayPage from './pages/MobilePayPage';
 import TicketViewPage from './pages/TicketViewPage';
 import BookingsPage from './pages/BookingsPage';
 import LoginPage from './pages/LoginPage';
@@ -30,6 +31,7 @@ export default function App() {
               <Route path="/hotels" element={<HotelsPage />} />
               <Route path="/checkout" element={<CheckoutPage />} />
               <Route path="/payment" element={<PaymentPage />} />
+              <Route path="/mobile-pay" element={<MobilePayPage />} />
               <Route path="/booking-view" element={<TicketViewPage />} />
               <Route path="/bookings" element={<BookingsPage />} />
               <Route path="/login" element={<LoginPage />} />

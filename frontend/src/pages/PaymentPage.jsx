@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Smartphone, CreditCard, Building2, Zap, Lock, CheckCircle2 } from 'lucide-react';
+import QRCode from 'qrcode';
+import { Smartphone, CreditCard, Building2, Zap, Lock, CheckCircle2, ShieldCheck, QrCode } from 'lucide-react';
 
 export default function PaymentPage() {
   const [searchParams] = useSearchParams();
@@ -13,6 +14,9 @@ export default function PaymentPage() {
   const [error, setError] = useState('');
   const [method, setMethod] = useState('upi');
   const [processingStage, setProcessingStage] = useState('');
+  const [qrDataUrl, setQrDataUrl] = useState('');
+  const [mobilePayUrl, setMobilePayUrl] = useState('');
+  const [secondsLeft, setSecondsLeft] = useState(900);
 
   useEffect(() => {
     if (!id) {
@@ -34,6 +38,59 @@ export default function PaymentPage() {
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [id, navigate]);
+
+  // Countdown timer for realistic gateway session
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Generate scannable QR session & poll for mobile UPI payment confirmation
+  useEffect(() => {
+    const b = data?.booking;
+    if (!b || b.status !== 'pending' || b.payment_status !== 'unpaid' || method !== 'upi') return;
+
+    let active = true;
+    fetch(`/api/v1/bookings/${encodeURIComponent(id)}/qr-session`, {
+      method: 'POST',
+      credentials: 'same-origin',
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(async (session) => {
+        if (!active || !session?.token) return;
+        const url = `${window.location.origin}/mobile-pay?token=${encodeURIComponent(session.token)}`;
+        setMobilePayUrl(url);
+        const qr = await QRCode.toDataURL(url, {
+          width: 210,
+          margin: 1,
+          color: { dark: '#071820', light: '#ffffff' },
+        });
+        if (active) setQrDataUrl(qr);
+      })
+      .catch(() => {});
+
+    const poller = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/v1/bookings/${encodeURIComponent(id)}`, { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const updated = await res.json();
+        if (updated?.booking?.status === 'confirmed' && updated?.booking?.payment_status === 'paid') {
+          clearInterval(poller);
+          setProcessingStage('UPI Payment Received! Generating Official Ticket...');
+          setTimeout(() => {
+            if (active) navigate(`/booking-view?id=${encodeURIComponent(id)}`);
+          }, 700);
+        }
+      } catch {}
+    }, 2000);
+
+    return () => {
+      active = false;
+      clearInterval(poller);
+    };
+  }, [id, data, method, navigate]);
 
   const handlePay = async () => {
     setProcessingStage('Authorizing Settlement...');
@@ -82,9 +139,21 @@ export default function PaymentPage() {
       )}
 
       {b && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(260px, 0.85fr)', gap: 22, alignItems: 'start' }}>
+        <div className="kt-checkout-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(260px, 0.85fr)', gap: 22, alignItems: 'start' }}>
           <div className="ui-card" style={{ padding: 26 }}>
-            <h2 style={{ margin: '0 0 16px', fontSize: '1.2rem' }}>Choose Payment Method</h2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, paddingBottom: 14, marginBottom: 16, borderBottom: '1px solid var(--kt-line)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <ShieldCheck size={20} color="#10b981" />
+                <div>
+                  <strong style={{ fontSize: '0.96rem', display: 'block' }}>Koolkarni Pay · 256-Bit SSL Gateway</strong>
+                  <small style={{ color: 'var(--kt-muted)' }}>Instant UPI QR, Cards & NetBanking</small>
+                </div>
+              </div>
+              <span className="mono" style={{ fontSize: '0.8rem', fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: 'var(--kt-soft-surface)', color: 'var(--kt-sunset-deep)' }}>
+                {String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:{String(secondsLeft % 60).padStart(2, '0')}
+              </span>
+            </div>
+            <h2 style={{ margin: '0 0 16px', fontSize: '1.15rem' }}>Choose Payment Method</h2>
 
             <div style={{ display: 'grid', gap: 10, marginBottom: 20 }}>
               {[
@@ -126,9 +195,34 @@ export default function PaymentPage() {
             {/* Method-Specific Form */}
             <div style={{ padding: 18, borderRadius: 14, background: 'var(--kt-soft-surface)', marginBottom: 18 }}>
               {method === 'upi' && (
-                <div style={{ display: 'grid', gap: 10 }}>
-                  <label style={{ fontSize: '0.8rem', fontWeight: 700 }}>UPI ID</label>
-                  <input type="text" className="ui-input" defaultValue="traveler@okhdfcbank" />
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'center', background: 'var(--kt-surface)', padding: 16, borderRadius: 14, border: '1px solid var(--kt-line)' }}>
+                    {qrDataUrl ? (
+                      <img src={qrDataUrl} alt="Scan to pay via Mobile UPI" style={{ width: 184, height: 184, borderRadius: 10, border: '2px solid #071820' }} />
+                    ) : (
+                      <div className="ui-skeleton" style={{ width: 184, height: 184 }} />
+                    )}
+                    <div style={{ flex: '1 1 200px', textAlign: 'left' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', fontWeight: 800, color: '#059669', marginBottom: 6 }}>
+                        <QrCode size={15} /> Scan with Phone Camera / UPI App
+                      </div>
+                      <p style={{ margin: '0 0 8px', fontSize: '0.84rem', color: 'var(--kt-muted)', lineHeight: 1.5 }}>
+                        Scan this QR code on your phone to open the Mobile Pay page, tap <strong>Pay Now</strong>, and your ticket will generate here automatically.
+                      </p>
+                      <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--kt-sunset-deep)', marginBottom: 8 }}>
+                        ● Waiting for mobile confirmation...
+                      </div>
+                      {mobilePayUrl && (
+                        <a href={mobilePayUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--kt-ocean)', textDecoration: 'underline' }}>
+                          Open Mobile Pay Link →
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 700 }}>Or Enter UPI ID</label>
+                    <input type="text" className="ui-input" defaultValue="traveler@okhdfcbank" style={{ marginTop: 4 }} />
+                  </div>
                 </div>
               )}
               {method === 'card' && (

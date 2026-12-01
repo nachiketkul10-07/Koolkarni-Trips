@@ -3,6 +3,9 @@ const crypto=require('node:crypto');
 
 module.exports=function registerLocalPaymentRoutes(app,{pool,auth}){
   const enabled=()=>process.env.ENABLE_TEST_PAYMENTS==='true'||(process.env.NODE_ENV!=='production'&&process.env.ENABLE_TEST_PAYMENTS!=='false');
+  const qrSecret=()=>process.env.SESSION_SECRET||'development-only-change-me';
+  function signQrToken(payload){const b=Buffer.from(JSON.stringify(payload)).toString('base64url');return b+'.'+crypto.createHmac('sha256',qrSecret()).update(b).digest('base64url')}
+  function verifyQrToken(raw){try{const [b,sig]=String(raw||'').split('.');if(!b||!sig)return null;const exp=crypto.createHmac('sha256',qrSecret()).update(b).digest();const got=Buffer.from(sig,'base64url');if(got.length!==exp.length||!crypto.timingSafeEqual(exp,got))return null;const d=JSON.parse(Buffer.from(b,'base64url').toString('utf8'));if(!d||d.exp<Date.now())return null;return d}catch{return null}}
   async function internalBooking(connection,booking){
     if(booking.type==='hotel'){
       const [[row]]=await connection.execute('SELECT h.data_source FROM hotel_booking_details d JOIN hotels h ON h.id=d.hotel_id WHERE d.booking_id=?',[booking.id]);
@@ -30,6 +33,50 @@ module.exports=function registerLocalPaymentRoutes(app,{pool,auth}){
       await c.commit();
       res.json({booking:{id:booking.id,reference:booking.reference,status:'confirmed',paymentStatus:'paid'},payment:{status:'succeeded',mode:'demo',transactionRef,amount:Number(booking.total),chargeTaken:false},notice:'Local test payment recorded. No money was charged; this confirms only an internal Koolkarni Trips reservation.'});
     }catch(error){await c.rollback();res.status(error.status||500).json({error:error.status?error.message:'Local test payment failed'})}finally{c.release()}
+  });
+
+  app.post('/api/v1/bookings/:id/qr-session',auth,async(req,res)=>{
+    if(!enabled())return res.status(503).json({error:'Local test payments are disabled.'});
+    try{
+      const [[booking]]=await pool.execute('SELECT id,user_id,reference,total,status,payment_status FROM bookings WHERE id=? AND user_id=?',[req.params.id,req.user.id]);
+      if(!booking)return res.status(404).json({error:'Booking not found'});
+      const exp=Date.now()+15*60*1000;
+      const token=signQrToken({bid:Number(booking.id),uid:Number(booking.user_id),exp});
+      res.json({token,expiresAt:exp,reference:booking.reference,total:Number(booking.total)});
+    }catch{res.status(500).json({error:'Could not initialize QR payment session'})}
+  });
+
+  app.get('/api/v1/mobile-pay/details',async(req,res)=>{
+    const data=verifyQrToken(req.query.token);
+    if(!data)return res.status(401).json({error:'QR payment link is invalid or has expired.'});
+    try{
+      const [[booking]]=await pool.execute('SELECT id,reference,type,status,payment_status,total FROM bookings WHERE id=? AND user_id=?',[data.bid,data.uid]);
+      if(!booking)return res.status(404).json({error:'Booking not found'});
+      res.json({booking:{id:booking.id,reference:booking.reference,type:booking.type,status:booking.status,paymentStatus:booking.payment_status,total:Number(booking.total)}});
+    }catch{res.status(500).json({error:'Could not load payment details'})}
+  });
+
+  app.post('/api/v1/mobile-pay/confirm',async(req,res)=>{
+    if(!enabled())return res.status(503).json({error:'Local test payments are disabled.'});
+    const data=verifyQrToken(req.body?.token);
+    if(!data)return res.status(401).json({error:'QR payment link is invalid or has expired.'});
+    const c=await pool.getConnection();
+    try{
+      await c.beginTransaction();
+      const [[booking]]=await c.execute('SELECT * FROM bookings WHERE id=? AND user_id=? FOR UPDATE',[data.bid,data.uid]);
+      if(!booking)throw Object.assign(Error('Booking not found'),{status:404});
+      const [[old]]=await c.execute("SELECT id,transaction_ref,status,amount FROM payments WHERE booking_id=? AND mode='demo' ORDER BY id DESC LIMIT 1",[booking.id]);
+      if(booking.status==='confirmed'&&booking.payment_status==='paid'&&old?.status==='succeeded'){
+        await c.commit();return res.json({ok:true,booking:{id:booking.id,reference:booking.reference,status:booking.status,paymentStatus:booking.payment_status},alreadyCompleted:true});
+      }
+      if(booking.status!=='pending'||booking.payment_status!=='unpaid')throw Object.assign(Error('Booking is no longer awaiting payment.'),{status:409});
+      if(!await internalBooking(c,booking))throw Object.assign(Error('QR payment is limited to Koolkarni internal catalogue reservations.'),{status:409});
+      const transactionRef=`KTUPI-${crypto.randomBytes(10).toString('hex').toUpperCase()}`;
+      await c.execute("INSERT INTO payments(booking_id,transaction_ref,amount,status,mode) VALUES(?,?,?,'succeeded','demo')",[booking.id,transactionRef,booking.total]);
+      await c.execute("UPDATE bookings SET status='confirmed',payment_status='paid' WHERE id=? AND status='pending' AND payment_status='unpaid'",[booking.id]);
+      await c.commit();
+      res.json({ok:true,booking:{id:booking.id,reference:booking.reference,status:'confirmed',paymentStatus:'paid',transactionRef}});
+    }catch(error){await c.rollback();res.status(error.status||500).json({error:error.status?error.message:'Mobile payment confirmation failed'})}finally{c.release()}
   });
   app.post('/api/v1/bookings/:id/cancel',auth,async(req,res)=>{
     const c=await pool.getConnection();
