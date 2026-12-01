@@ -34,11 +34,11 @@ require('./routes-extra')(app,{pool,auth,roles,resolvePlace:realData.resolvePlac
 const frontendDist=path.join(__dirname,'..','frontend','dist');
 app.use('/images',express.static(path.join(__dirname,'..','images'),{dotfiles:'deny'}));
 if(fs.existsSync(frontendDist)){
-  app.use(express.static(frontendDist,{dotfiles:'deny',index:'index.html',setHeaders(res,file){if(file.endsWith('.html'))res.setHeader('Cache-Control','no-cache')}}));
+  app.use(express.static(frontendDist,{dotfiles:'deny',index:'index.html',setHeaders(res,file){if(file.endsWith('.html'))res.setHeader('Cache-Control','no-store, no-cache, must-revalidate')}}));
 }
-app.use(express.static(path.join(__dirname,'..'),{dotfiles:'deny',index:'index.html',setHeaders(res,file){if(file.endsWith('.html'))res.setHeader('Cache-Control','no-cache')}}));
+app.use(express.static(path.join(__dirname,'..'),{dotfiles:'deny',index:'index.html',setHeaders(res,file){if(file.endsWith('.html'))res.setHeader('Cache-Control','no-store, no-cache, must-revalidate')}}));
 if(fs.existsSync(path.join(frontendDist,'index.html'))){
-  app.get(/^\/(?!api\/|images\/|.*\.html$).*/,(req,res)=>res.sendFile(path.join(frontendDist,'index.html')));
+  app.get(/^\/(?!api\/|images\/|assets\/|.*\.html$).*/,(req,res)=>{res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');res.sendFile(path.join(frontendDist,'index.html'))});
 }
 app.use((err,_req,res,_next)=>{console.error('Request failed:',err.message);res.status(500).json({error:'Unexpected server error'})});
 const port=Number(process.env.PORT||5000);if(require.main===module)app.listen(port,()=>console.log(`Koolkarni Trips server listening on http://localhost:${port}`));
