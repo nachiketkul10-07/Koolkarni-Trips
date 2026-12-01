@@ -189,7 +189,7 @@ export default function CheckoutPage() {
       {(trip || hotel) && (
         <div className="kt-checkout-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.45fr) minmax(280px, 0.85fr)', gap: 24, alignItems: 'start' }}>
           {/* Left Form */}
-          <form onSubmit={handleSubmit} className="ui-card" style={{ padding: 26, display: 'grid', gap: 20 }}>
+          <form onSubmit={handleSubmit} className="ui-card" style={{ padding: 26, display: 'grid', gap: 20, minWidth: 0, width: '100%', overflow: 'hidden' }}>
             {trip && (
               <div>
                 <h2 style={{ margin: '0 0 6px', fontSize: '1.25rem' }}>{trip.service_name}</h2>
@@ -262,17 +262,17 @@ export default function CheckoutPage() {
             )}
 
             {hotel && (
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <h2 style={{ margin: '0 0 6px', fontSize: '1.25rem' }}>{hotel.name}</h2>
                 <p style={{ margin: 0, color: 'var(--kt-muted)', fontSize: '0.92rem' }}>
                   {hotel.address || hotel.city}
                 </p>
 
                 {hotel.images?.length > 0 && (
-                  <div style={{ display: 'flex', gap: 10, overflowX: 'auto', marginTop: 14, paddingBottom: 4 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))', gap: 10, marginTop: 14 }}>
                     {hotel.images.slice(0, 4).map((im, i) => (
-                      <div key={im.url + i} style={{ position: 'relative', flex: '0 0 180px', height: 112, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--kt-border)' }}>
-                        <img src={im.url} alt={im.caption || hotel.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <div key={im.url + i} style={{ position: 'relative', height: 98, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--kt-line)' }}>
+                        <img src={im.url} alt={im.caption || hotel.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                         <span style={{ position: 'absolute', bottom: 6, left: 6, background: 'rgba(7,24,32,0.78)', color: '#fff', fontSize: '0.68rem', fontWeight: 700, padding: '2px 7px', borderRadius: 999 }}>
                           {/room/i.test(String(im.kind || im.caption || '')) ? 'Room Photo' : 'Property'}
                         </span>
