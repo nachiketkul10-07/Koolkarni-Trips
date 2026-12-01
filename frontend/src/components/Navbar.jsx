@@ -15,6 +15,7 @@ export default function Navbar() {
     { to: '/transport?mode=bus', label: 'Journeys', match: '/transport' },
     { to: '/hotels', label: 'Stays' },
     { to: '/bookings', label: 'My Bookings' },
+    ...(user?.role === 'operator' ? [{ to: '/operator', label: 'Operator Portal' }] : []),
     ...(user?.role === 'admin' ? [{ to: '/admin', label: 'Admin Portal' }] : []),
   ];
 

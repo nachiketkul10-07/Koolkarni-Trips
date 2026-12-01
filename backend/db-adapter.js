@@ -162,6 +162,7 @@ async function ensurePostgresInitialized(pool) {
     await pool.query("ALTER TABLE IF EXISTS refunds ADD COLUMN IF NOT EXISTS payment_id BIGINT");
     await pool.query("ALTER TABLE IF EXISTS hotel_reviews ADD COLUMN IF NOT EXISTS booking_id BIGINT, ADD COLUMN IF NOT EXISTS review_text TEXT");
     await pool.query("ALTER TABLE IF EXISTS user_profiles ADD COLUMN IF NOT EXISTS display_name VARCHAR(120), ADD COLUMN IF NOT EXISTS phone VARCHAR(30), ADD COLUMN IF NOT EXISTS preferred_currency VARCHAR(8) DEFAULT 'INR', ADD COLUMN IF NOT EXISTS date_of_birth DATE, ADD COLUMN IF NOT EXISTS gender VARCHAR(30), ADD COLUMN IF NOT EXISTS nationality VARCHAR(80), ADD COLUMN IF NOT EXISTS address VARCHAR(500), ADD COLUMN IF NOT EXISTS emergency_contact_name VARCHAR(120), ADD COLUMN IF NOT EXISTS emergency_contact_phone VARCHAR(30)");
+    await pool.query("ALTER TABLE IF EXISTS operator_profiles ADD COLUMN IF NOT EXISTS can_submit_trips BOOLEAN NOT NULL DEFAULT TRUE, ADD COLUMN IF NOT EXISTS can_submit_hotels BOOLEAN NOT NULL DEFAULT TRUE, ADD COLUMN IF NOT EXISTS can_view_bookings BOOLEAN NOT NULL DEFAULT TRUE");
     await pool.query("CREATE TABLE IF NOT EXISTS admin_audit_log (id BIGSERIAL PRIMARY KEY, admin_id BIGINT, action VARCHAR(60), entity_type VARCHAR(40), entity_id BIGINT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
     await pool.query("CREATE TABLE IF NOT EXISTS amenities (id SERIAL PRIMARY KEY, name VARCHAR(80) UNIQUE NOT NULL)");
     await pool.query("CREATE TABLE IF NOT EXISTS hotel_amenities (hotel_id BIGINT NOT NULL REFERENCES hotels(id) ON DELETE CASCADE, amenity_id INT NOT NULL REFERENCES amenities(id) ON DELETE CASCADE, PRIMARY KEY (hotel_id, amenity_id))");
@@ -227,7 +228,7 @@ async function ensurePostgresInitialized(pool) {
     `CREATE TABLE IF NOT EXISTS cancellation_policies (id SERIAL PRIMARY KEY, type VARCHAR(20) NOT NULL, name VARCHAR(120), hours_before_departure INT NOT NULL, refund_percent NUMERIC(5,2) NOT NULL, active INT DEFAULT 1)`,
     `CREATE TABLE IF NOT EXISTS operator_applications (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id), business_name VARCHAR(160), registration_number VARCHAR(80), status VARCHAR(30) DEFAULT 'pending', reviewed_by BIGINT, reviewed_at TIMESTAMP, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE TABLE IF NOT EXISTS operator_submissions (id BIGSERIAL PRIMARY KEY, operator_id BIGINT NOT NULL REFERENCES users(id), listing_type VARCHAR(30), listing_id BIGINT, status VARCHAR(30) DEFAULT 'pending', submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, reviewed_by BIGINT, reviewed_at TIMESTAMP, review_note VARCHAR(500))`,
-    `CREATE TABLE IF NOT EXISTS operator_profiles (user_id BIGINT PRIMARY KEY REFERENCES users(id), business_name VARCHAR(160), approval_status VARCHAR(30) DEFAULT 'approved')`,
+    `CREATE TABLE IF NOT EXISTS operator_profiles (user_id BIGINT PRIMARY KEY REFERENCES users(id), business_name VARCHAR(160), approval_status VARCHAR(30) DEFAULT 'approved', can_submit_trips BOOLEAN NOT NULL DEFAULT TRUE, can_submit_hotels BOOLEAN NOT NULL DEFAULT TRUE, can_view_bookings BOOLEAN NOT NULL DEFAULT TRUE)`,
     `CREATE TABLE IF NOT EXISTS feedback (id BIGSERIAL PRIMARY KEY, user_id BIGINT REFERENCES users(id), rating INT, comments TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE OR REPLACE VIEW booking_summary AS SELECT id, user_id, reference, type, status, payment_status, subtotal, tax, total, created_at FROM bookings`
   ];
@@ -256,6 +257,12 @@ async function ensurePostgresInitialized(pool) {
        (2, 'Demo Operator', 'demo_operator', 'operator@koolkarnitrips.com', $3)
        ON CONFLICT DO NOTHING`,
       [adminHash, travHash, opHash]
+    );
+    await pgPool.query(
+      `INSERT INTO operator_profiles(user_id, business_name, approval_status, can_submit_trips, can_submit_hotels, can_view_bookings)
+       SELECT id, 'Koolkarni Demo Fleet & Stays', 'approved', TRUE, TRUE, TRUE
+       FROM users WHERE username = 'demo_operator'
+       ON CONFLICT DO NOTHING`
     );
 
     await pgPool.query(

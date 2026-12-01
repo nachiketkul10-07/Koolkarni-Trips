@@ -16,6 +16,7 @@ export default function AdminPage() {
   const [auditLogs, setAuditLogs] = useState([]);
   const [users, setUsers] = useState([]);
   const [applications, setApplications] = useState([]);
+  const [submissions, setSubmissions] = useState([]);
   const [networkData, setNetworkData] = useState({ hubs: [], airports: [], daily: [], byStatus: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -24,13 +25,14 @@ export default function AdminPage() {
     setLoading(true);
     setError('');
     try {
-      const [anRes, catRes, bkRes, audRes, usrRes, appRes, mapRes] = await Promise.all([
+      const [anRes, catRes, bkRes, audRes, usrRes, appRes, subRes, mapRes] = await Promise.all([
         fetch('/api/v1/admin/analytics', { credentials: 'same-origin' }),
         fetch('/api/v1/admin/local-catalog', { credentials: 'same-origin' }),
         fetch('/api/v1/admin/bookings', { credentials: 'same-origin' }),
         fetch('/api/v1/admin/audit-logs', { credentials: 'same-origin' }),
         fetch('/api/v1/admin/users', { credentials: 'same-origin' }),
         fetch('/api/v1/admin/operator-applications', { credentials: 'same-origin' }),
+        fetch('/api/v1/admin/submissions', { credentials: 'same-origin' }),
         fetch('/api/v1/admin/network-map', { credentials: 'same-origin' }),
       ]);
 
@@ -39,13 +41,14 @@ export default function AdminPage() {
         return;
       }
 
-      const [an, cat, bk, aud, usr, app, net] = await Promise.all([
+      const [an, cat, bk, aud, usr, app, sub, net] = await Promise.all([
         anRes.ok ? anRes.json() : null,
         catRes.ok ? catRes.json() : null,
         bkRes.ok ? bkRes.json() : { bookings: [] },
         audRes.ok ? audRes.json() : { logs: [] },
         usrRes.ok ? usrRes.json() : { users: [] },
         appRes.ok ? appRes.json() : { applications: [] },
+        subRes.ok ? subRes.json() : { submissions: [] },
         mapRes.ok ? mapRes.json() : { hubs: [], airports: [], daily: [], byStatus: [] },
       ]);
 
@@ -55,6 +58,7 @@ export default function AdminPage() {
       setAuditLogs(aud.logs || []);
       setUsers(usr.users || []);
       setApplications(app.applications || []);
+      setSubmissions(sub.submissions || []);
       setNetworkData(net);
     } catch {
       setError('Could not load admin metrics.');
@@ -95,6 +99,37 @@ export default function AdminPage() {
         credentials: 'same-origin',
       });
       if (!res.ok) throw new Error('Decision failed');
+      loadAll();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleSubmissionDecision = async (subId, decision) => {
+    try {
+      const res = await fetch(`/api/v1/admin/submissions/${subId}/${decision}`, {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) throw new Error('Submission review failed');
+      loadAll();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleOperatorPerm = async (userId, patch) => {
+    try {
+      const res = await fetch(`/api/v1/admin/operators/${userId}/permissions`, {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Permission update failed');
       loadAll();
     } catch (err) {
       alert(err.message);
@@ -292,6 +327,7 @@ export default function AdminPage() {
                     <th style={th}>Username</th>
                     <th style={th}>Email</th>
                     <th style={th}>Role</th>
+                    <th style={th}>Operator Permissions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -313,6 +349,47 @@ export default function AdminPage() {
                           <option value="admin">admin</option>
                         </select>
                       </td>
+                      <td style={td}>
+                        {u.role === 'operator' ? (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                            <select
+                              className="ui-select"
+                              style={{ width: 'auto', padding: '4px 8px', fontSize: '0.8rem' }}
+                              value={u.operator_status || 'approved'}
+                              onChange={(e) => handleOperatorPerm(u.id, { approvalStatus: e.target.value })}
+                            >
+                              <option value="approved">Active</option>
+                              <option value="suspended">Suspended</option>
+                            </select>
+                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.8rem', cursor: 'pointer' }}>
+                              <input
+                                type="checkbox"
+                                checked={u.can_submit_trips !== false}
+                                onChange={(e) => handleOperatorPerm(u.id, { canSubmitTrips: e.target.checked })}
+                              />
+                              Trips
+                            </label>
+                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.8rem', cursor: 'pointer' }}>
+                              <input
+                                type="checkbox"
+                                checked={u.can_submit_hotels !== false}
+                                onChange={(e) => handleOperatorPerm(u.id, { canSubmitHotels: e.target.checked })}
+                              />
+                              Hotels
+                            </label>
+                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.8rem', cursor: 'pointer' }}>
+                              <input
+                                type="checkbox"
+                                checked={u.can_view_bookings !== false}
+                                onChange={(e) => handleOperatorPerm(u.id, { canViewBookings: e.target.checked })}
+                              />
+                              Bookings
+                            </label>
+                          </div>
+                        ) : (
+                          <span style={{ color: 'var(--kt-muted)', fontSize: '0.8rem' }}>—</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -322,26 +399,50 @@ export default function AdminPage() {
 
           {/* 6. OPERATOR APPROVALS */}
           {tab === 'approvals' && (
-            <div className="ui-card" style={{ padding: 24 }}>
-              <h2 style={{ marginTop: 0 }}>Pending Operator Applications ({applications.length})</h2>
-              {applications.length === 0 ? (
-                <p style={{ color: 'var(--kt-muted)' }}>No pending operator applications.</p>
-              ) : (
-                <div style={{ display: 'grid', gap: 12 }}>
-                  {applications.map((a) => (
-                    <div key={a.id} style={{ padding: 16, borderRadius: 12, background: 'var(--kt-soft-surface)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-                      <div>
-                        <strong>{a.business_name}</strong> ({a.registration_number})
-                        <div style={{ fontSize: '0.85rem', color: 'var(--kt-muted)' }}>{a.full_name} · {a.email}</div>
+            <div style={{ display: 'grid', gap: 20 }}>
+              <div className="ui-card" style={{ padding: 24 }}>
+                <h2 style={{ marginTop: 0 }}>Pending Operator Applications ({applications.length})</h2>
+                {applications.length === 0 ? (
+                  <p style={{ color: 'var(--kt-muted)' }}>No pending operator applications.</p>
+                ) : (
+                  <div style={{ display: 'grid', gap: 12 }}>
+                    {applications.map((a) => (
+                      <div key={a.id} style={{ padding: 16, borderRadius: 12, background: 'var(--kt-soft-surface)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                        <div>
+                          <strong>{a.business_name}</strong> {a.registration_number ? `(${a.registration_number})` : ''}
+                          <div style={{ fontSize: '0.85rem', color: 'var(--kt-muted)' }}>{a.full_name} · @{a.username} · {a.email}</div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button type="button" className="ui-btn-primary" style={{ padding: '8px 14px' }} onClick={() => handleAppDecision(a.id, 'approve')}>Approve</button>
+                          <button type="button" className="ui-btn-secondary" style={{ padding: '8px 14px', color: 'var(--kt-danger)' }} onClick={() => handleAppDecision(a.id, 'reject')}>Reject</button>
+                        </div>
                       </div>
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <button type="button" className="ui-btn-primary" style={{ padding: '8px 14px' }} onClick={() => handleAppDecision(a.id, 'approve')}>Approve</button>
-                        <button type="button" className="ui-btn-secondary" style={{ padding: '8px 14px', color: 'var(--kt-danger)' }} onClick={() => handleAppDecision(a.id, 'reject')}>Reject</button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="ui-card" style={{ padding: 24 }}>
+                <h2 style={{ marginTop: 0 }}>Pending Inventory Submissions ({submissions.length})</h2>
+                {submissions.length === 0 ? (
+                  <p style={{ color: 'var(--kt-muted)' }}>No pending trip or hotel submissions from operators.</p>
+                ) : (
+                  <div style={{ display: 'grid', gap: 12 }}>
+                    {submissions.map((s) => (
+                      <div key={s.id} style={{ padding: 16, borderRadius: 12, background: 'var(--kt-soft-surface)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                        <div>
+                          <strong style={{ textTransform: 'capitalize' }}>{s.listing_type}</strong> · Listing #{s.listing_id}
+                          <div style={{ fontSize: '0.85rem', color: 'var(--kt-muted)' }}>Operator: {s.full_name} (@{s.username})</div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button type="button" className="ui-btn-primary" style={{ padding: '8px 14px' }} onClick={() => handleSubmissionDecision(s.id, 'approve')}>Approve</button>
+                          <button type="button" className="ui-btn-secondary" style={{ padding: '8px 14px', color: 'var(--kt-danger)' }} onClick={() => handleSubmissionDecision(s.id, 'reject')}>Reject</button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </>

@@ -16,6 +16,7 @@ import BookingsPage from './pages/BookingsPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import AdminPage from './pages/AdminPage';
+import OperatorPage from './pages/OperatorPage';
 import DataSourcesPage from './pages/DataSourcesPage';
 
 export default function App() {
@@ -37,6 +38,7 @@ export default function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/signup" element={<SignupPage />} />
               <Route path="/admin" element={<AdminPage />} />
+              <Route path="/operator" element={<OperatorPage />} />
               <Route path="/data-sources" element={<DataSourcesPage />} />
 
               {/* Legacy .html path compatibility */}
@@ -50,6 +52,7 @@ export default function App() {
               <Route path="/login.html" element={<Navigate to="/login" replace />} />
               <Route path="/signup.html" element={<Navigate to="/signup" replace />} />
               <Route path="/admin.html" element={<Navigate to="/admin" replace />} />
+              <Route path="/operator.html" element={<Navigate to="/operator" replace />} />
               <Route path="/data-sources.html" element={<Navigate to="/data-sources" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
