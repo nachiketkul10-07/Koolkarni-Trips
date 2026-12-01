@@ -55,10 +55,10 @@ export default function CheckoutPage() {
 
           const count = Math.max(1, Math.min(5, Number(searchParams.get('passengers') || 1)));
           const firstName = searchParams.get('firstPassenger') || '';
-          const firstSeat = searchParams.get('seat') || '';
+          const initialSeats = (searchParams.get('seats') || searchParams.get('seat') || '').split(',').map((s) => s.trim()).filter(Boolean);
           const arr = Array.from({ length: count }, (_, idx) => ({
             name: idx === 0 ? firstName : '',
-            seat: idx === 0 ? firstSeat : '',
+            seat: initialSeats[idx] || '',
           }));
           setPassengers(arr);
         } else if (type === 'hotel') {
@@ -198,16 +198,51 @@ export default function CheckoutPage() {
                 </p>
 
                 <div style={{ display: 'grid', gap: 12, marginTop: 18 }}>
-                  <h3 style={{ margin: 0, fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Users size={16} /> Passenger & Seat Assignment
-                  </h3>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                    <h3 style={{ margin: 0, fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Users size={16} /> Passenger & Seat Assignment
+                    </h3>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <select
+                        className="ui-select"
+                        aria-label="Number of passengers"
+                        value={passengers.length}
+                        onChange={(e) => {
+                          const n = Number(e.target.value);
+                          setPassengers((prev) =>
+                            Array.from({ length: n }, (_, i) => prev[i] || { name: '', seat: '' })
+                          );
+                        }}
+                        style={{ padding: '7px 10px', fontSize: '0.84rem' }}
+                      >
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <option key={n} value={n}>{n} Passenger{n > 1 ? 's' : ''}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setSeatPickerIdx(0)}
+                        className="ui-btn-secondary"
+                        style={{
+                          padding: '8px 12px',
+                          borderRadius: 10,
+                          fontSize: '0.84rem',
+                          fontWeight: 700,
+                          borderColor: passengers.every((x) => x.seat) ? '#10b981' : undefined,
+                          color: passengers.every((x) => x.seat) ? '#059669' : undefined,
+                        }}
+                      >
+                        {`Select Seats (${passengers.filter((x) => x.seat).length}/${passengers.length})`}
+                      </button>
+                    </div>
+                  </div>
                   {passengers.map((p, idx) => (
                     <div
                       key={idx}
                       className="kt-passenger-row"
                       style={{
                         display: 'grid',
-                        gridTemplateColumns: '1fr 180px',
+                        gridTemplateColumns: '1fr 160px',
                         gap: 12,
                         padding: 14,
                         borderRadius: 14,
@@ -239,7 +274,7 @@ export default function CheckoutPage() {
                           color: p.seat ? '#059669' : undefined,
                         }}
                       >
-                        {p.seat ? 'Seat Selected ✓' : 'Select Seat Map'}
+                        {p.seat ? 'Seat Locked ✓' : `Pick Seat #${idx + 1}`}
                       </button>
                     </div>
                   ))}
@@ -249,12 +284,12 @@ export default function CheckoutPage() {
                     mode={trip.mode}
                     serviceName={trip.service_name}
                     seats={availableSeats}
-                    selectedSeat={seatPickerIdx !== null ? (passengers[seatPickerIdx]?.seat || '') : ''}
-                    onSelectSeat={(seatNo) => {
-                      if (seatPickerIdx === null) return;
-                      const copy = [...passengers];
-                      copy[seatPickerIdx].seat = seatNo;
-                      setPassengers(copy);
+                    selectedSeats={passengers.map((x) => x.seat).filter(Boolean)}
+                    maxSeats={passengers.length}
+                    onChangeSeats={(chosen) => {
+                      setPassengers((prev) =>
+                        prev.map((item, i) => ({ ...item, seat: chosen[i] || '' }))
+                      );
                     }}
                   />
                 </div>

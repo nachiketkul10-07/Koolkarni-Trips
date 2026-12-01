@@ -74,10 +74,32 @@ export default function VisualSeatMap({
   serviceName = '',
   seats = [],
   selectedSeat = '',
+  selectedSeats,
+  maxSeats = 1,
   onSelectSeat,
+  onChangeSeats,
 }) {
   const isSleeper = /sleeper|berth/i.test(`${serviceName} ${seats[0]?.seat_class || ''}`);
   const [deck, setDeck] = useState('lower');
+
+  const chosenList = Array.isArray(selectedSeats)
+    ? selectedSeats
+    : (selectedSeat ? [selectedSeat] : []);
+
+  const handleSeatClick = (seatNo) => {
+    let next;
+    if (chosenList.includes(seatNo)) {
+      next = chosenList.filter((s) => s !== seatNo);
+    } else if (maxSeats <= 1) {
+      next = [seatNo];
+    } else if (chosenList.length < maxSeats) {
+      next = [...chosenList, seatNo];
+    } else {
+      next = [...chosenList.slice(1), seatNo];
+    }
+    onChangeSeats?.(next);
+    onSelectSeat?.(next[0] || '');
+  };
 
   const { lowerRows, upperRows, colsPerRow } = useMemo(() => {
     const list = seats.length
@@ -246,7 +268,7 @@ export default function VisualSeatMap({
                   <div key={rIdx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14 }}>
                     <div style={{ display: 'flex', gap: 8 }}>
                       {leftSeats.map((s, sIdx) => {
-                        const isSelected = selectedSeat === s.seat_number;
+                        const isSelected = chosenList.includes(s.seat_number);
                         const status = !s.available ? 'booked' : isSelected ? 'selected' : 'available';
                         const isLadies = s.available && (rIdx === 0 && sIdx === 0);
                         return (
@@ -254,7 +276,7 @@ export default function VisualSeatMap({
                             key={s.seat_number}
                             type="button"
                             disabled={!s.available}
-                            onClick={() => onSelectSeat(isSelected ? '' : s.seat_number)}
+                            onClick={() => handleSeatClick(s.seat_number)}
                             title={s.available ? `${s.seat_class || 'Seat'} · Click to select` : 'Already booked'}
                             aria-label={`Seat ${s.seat_number} ${status}`}
                             style={{
@@ -278,7 +300,7 @@ export default function VisualSeatMap({
 
                     <div style={{ display: 'flex', gap: 8 }}>
                       {rightSeats.map((s, sIdx) => {
-                        const isSelected = selectedSeat === s.seat_number;
+                        const isSelected = chosenList.includes(s.seat_number);
                         const status = !s.available ? 'booked' : isSelected ? 'selected' : 'available';
                         const isLadies = s.available && (rIdx === 1 && sIdx === rightSeats.length - 1);
                         return (
@@ -286,7 +308,7 @@ export default function VisualSeatMap({
                             key={s.seat_number}
                             type="button"
                             disabled={!s.available}
-                            onClick={() => onSelectSeat(isSelected ? '' : s.seat_number)}
+                            onClick={() => handleSeatClick(s.seat_number)}
                             title={s.available ? `${s.seat_class || 'Seat'} · Click to select` : 'Already booked'}
                             aria-label={`Seat ${s.seat_number} ${status}`}
                             style={{
@@ -313,15 +335,19 @@ export default function VisualSeatMap({
           {/* Footer Selection Bar */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 16 }}>
             <div style={{ fontSize: '0.88rem', fontWeight: 700 }}>
-              {selectedSeat ? (
-                <span style={{ color: '#059669' }}>Selected Position Locked</span>
+              {chosenList.length > 0 ? (
+                <span style={{ color: '#059669' }}>
+                  {chosenList.length} of {maxSeats} seat{maxSeats > 1 ? 's' : ''} selected
+                </span>
               ) : (
-                <span style={{ color: 'var(--kt-muted)' }}>Tap any seat icon to choose</span>
+                <span style={{ color: 'var(--kt-muted)' }}>
+                  Tap up to {maxSeats} seat icon{maxSeats > 1 ? 's' : ''}
+                </span>
               )}
             </div>
             <button type="button" onClick={onClose} className="ui-btn-primary" style={{ padding: '10px 18px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <Check size={15} />
-              <span>Confirm Seat</span>
+              <span>Confirm {maxSeats > 1 ? 'Seats' : 'Seat'}</span>
             </button>
           </div>
         </motion.div>

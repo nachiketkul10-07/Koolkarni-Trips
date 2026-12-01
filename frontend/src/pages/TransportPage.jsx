@@ -47,7 +47,7 @@ function TripCard({ trip, index }) {
   const [showInside, setShowInside] = useState(false);
   const [seats, setSeats] = useState([]);
   const [seatMapOpen, setSeatMapOpen] = useState(false);
-  const [selectedSeat, setSelectedSeat] = useState('');
+  const [selectedSeats, setSelectedSeats] = useState([]);
   const [passengerCount, setPassengerCount] = useState(1);
   const [passengerName, setPassengerName] = useState('');
   const [nameError, setNameError] = useState('');
@@ -101,7 +101,7 @@ function TripCard({ trip, index }) {
       passengers: String(passengerCount),
       firstPassenger: passengerName.trim(),
     });
-    if (selectedSeat) p.set('seat', selectedSeat);
+    if (selectedSeats.length) p.set('seats', selectedSeats.join(','));
     navigate(`/checkout?${p.toString()}`);
   };
 
@@ -241,7 +241,11 @@ function TripCard({ trip, index }) {
             <select
               className="ui-select"
               value={passengerCount}
-              onChange={(e) => setPassengerCount(Number(e.target.value))}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                setPassengerCount(n);
+                setSelectedSeats((prev) => prev.slice(0, n));
+              }}
               aria-label="Passenger count"
             >
               {[1, 2, 3, 4, 5].filter((n) => n <= (trip.seats_available || 5)).map((n) => (
@@ -269,11 +273,13 @@ function TripCard({ trip, index }) {
                 borderRadius: 12,
                 fontSize: '0.86rem',
                 fontWeight: 700,
-                borderColor: selectedSeat ? '#10b981' : undefined,
-                color: selectedSeat ? '#059669' : undefined,
+                borderColor: selectedSeats.length ? '#10b981' : undefined,
+                color: selectedSeats.length ? '#059669' : undefined,
               }}
             >
-              {selectedSeat ? 'Seat Selected ✓' : 'Select Seat Map'}
+              {selectedSeats.length
+                ? `Seats (${selectedSeats.length}/${passengerCount}) ✓`
+                : `Select Seats (${passengerCount})`}
             </button>
 
             <VisualSeatMap
@@ -282,8 +288,9 @@ function TripCard({ trip, index }) {
               mode={trip.mode}
               serviceName={trip.service_name}
               seats={seats}
-              selectedSeat={selectedSeat}
-              onSelectSeat={setSelectedSeat}
+              selectedSeats={selectedSeats}
+              maxSeats={passengerCount}
+              onChangeSeats={setSelectedSeats}
             />
 
             <button type="button" onClick={handleBook} className="ui-btn-primary" style={{ padding: '11px 16px' }}>
