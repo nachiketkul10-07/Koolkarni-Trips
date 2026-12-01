@@ -100,7 +100,7 @@ function translateSql(rawSql, rawParams = []) {
     } else if (/INTO\s+user_profiles\b/i.test(sql)) {
       sql += ' ON CONFLICT (user_id) DO UPDATE SET display_name=EXCLUDED.display_name, phone=EXCLUDED.phone, preferred_currency=EXCLUDED.preferred_currency, date_of_birth=EXCLUDED.date_of_birth, gender=EXCLUDED.gender, nationality=EXCLUDED.nationality, address=EXCLUDED.address, emergency_contact_name=EXCLUDED.emergency_contact_name, emergency_contact_phone=EXCLUDED.emergency_contact_phone';
     } else if (/INTO\s+operator_profiles\b/i.test(sql)) {
-      sql += ' ON CONFLICT (user_id) DO UPDATE SET business_name=EXCLUDED.business_name, approval_status=EXCLUDED.approval_status';
+      sql += ' ON CONFLICT (user_id) DO UPDATE SET business_name=EXCLUDED.business_name, approval_status=EXCLUDED.approval_status, can_submit_trips=EXCLUDED.can_submit_trips, can_submit_hotels=EXCLUDED.can_submit_hotels, can_view_bookings=EXCLUDED.can_view_bookings';
     } else if (/INTO\s+locations\b/i.test(sql)) {
       sql += ' ON CONFLICT (city, state, country) DO NOTHING RETURNING id';
     } else {
