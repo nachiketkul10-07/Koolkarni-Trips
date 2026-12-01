@@ -186,7 +186,7 @@ export default function CheckoutPage() {
       )}
 
       {(trip || hotel) && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.45fr) minmax(280px, 0.85fr)', gap: 24, alignItems: 'start' }}>
+        <div className="kt-checkout-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.45fr) minmax(280px, 0.85fr)', gap: 24, alignItems: 'start' }}>
           {/* Left Form */}
           <form onSubmit={handleSubmit} className="ui-card" style={{ padding: 26, display: 'grid', gap: 20 }}>
             {trip && (
@@ -203,6 +203,7 @@ export default function CheckoutPage() {
                   {passengers.map((p, idx) => (
                     <div
                       key={idx}
+                      className="kt-passenger-row"
                       style={{
                         display: 'grid',
                         gridTemplateColumns: '1fr 180px',

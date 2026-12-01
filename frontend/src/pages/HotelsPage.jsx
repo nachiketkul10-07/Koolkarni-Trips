@@ -180,7 +180,7 @@ export default function HotelsPage() {
       )}
 
       {!loading && !error && hotels.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gap: 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 20 }}>
           {hotels.map((h, idx) => {
             const cardKey = `${h.id}-${h.roomTypeId || idx}`;
             const imgs = (h.images && h.images.length) ? h.images : [{ url: '/images/hotel1.jpeg', kind: 'PROPERTY_PHOTO', caption: h.name }];
