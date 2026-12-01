@@ -15,6 +15,7 @@ export default function PaymentPage() {
   const [method, setMethod] = useState('upi');
   const [processingStage, setProcessingStage] = useState('');
   const [qrDataUrl, setQrDataUrl] = useState('');
+  const [qrError, setQrError] = useState('');
   const [mobilePayUrl, setMobilePayUrl] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(900);
 
@@ -53,23 +54,31 @@ export default function PaymentPage() {
     if (!b || b.status !== 'pending' || b.payment_status !== 'unpaid' || method !== 'upi') return;
 
     let active = true;
+    setQrError('');
     fetch(`/api/v1/bookings/${encodeURIComponent(id)}/qr-session`, {
       method: 'POST',
       credentials: 'same-origin',
     })
-      .then((r) => (r.ok ? r.json() : null))
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || `QR init failed (${r.status})`);
+        return d;
+      })
       .then(async (session) => {
         if (!active || !session?.token) return;
         const url = `${window.location.origin}/mobile-pay?token=${encodeURIComponent(session.token)}`;
         setMobilePayUrl(url);
-        const qr = await QRCode.toDataURL(url, {
+        const svg = await QRCode.toString(url, {
+          type: 'svg',
           width: 210,
           margin: 1,
           color: { dark: '#071820', light: '#ffffff' },
         });
-        if (active) setQrDataUrl(qr);
+        if (active) setQrDataUrl(`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`);
       })
-      .catch(() => {});
+      .catch((e) => {
+        if (active) setQrError(e.message || 'Could not generate QR code');
+      });
 
     const poller = setInterval(async () => {
       try {
@@ -198,7 +207,9 @@ export default function PaymentPage() {
                 <div style={{ display: 'grid', gap: 14 }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'center', background: 'var(--kt-surface)', padding: 16, borderRadius: 14, border: '1px solid var(--kt-line)' }}>
                     {qrDataUrl ? (
-                      <img src={qrDataUrl} alt="Scan to pay via Mobile UPI" style={{ width: 184, height: 184, borderRadius: 10, border: '2px solid #071820' }} />
+                      <img src={qrDataUrl} alt="Scan to pay via Mobile UPI" style={{ width: 184, height: 184, borderRadius: 10, border: '2px solid #071820', background: '#fff' }} />
+                    ) : qrError ? (
+                      <div style={{ width: 184, padding: 12, fontSize: '0.8rem', color: 'var(--kt-danger)', fontWeight: 700, textAlign: 'center' }}>{qrError}</div>
                     ) : (
                       <div className="ui-skeleton" style={{ width: 184, height: 184 }} />
                     )}

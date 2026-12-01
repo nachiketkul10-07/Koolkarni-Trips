@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { ShieldCheck, ArrowRight, Users, Calendar } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import VisualSeatMap from '../components/VisualSeatMap';
 
 export default function CheckoutPage() {
   const [searchParams] = useSearchParams();
@@ -21,6 +22,7 @@ export default function CheckoutPage() {
   const [trip, setTrip] = useState(null);
   const [availableSeats, setAvailableSeats] = useState([]);
   const [passengers, setPassengers] = useState([]);
+  const [seatPickerIdx, setSeatPickerIdx] = useState(null);
 
   // Hotel state
   const [hotel, setHotel] = useState(null);
@@ -49,8 +51,7 @@ export default function CheckoutPage() {
           if (!tRes.ok) throw new Error(tData.error || 'Trip not found');
           if (!mounted) return;
           setTrip(tData.trip);
-          const avail = (sData.seats || []).filter((s) => s.available);
-          setAvailableSeats(avail);
+          setAvailableSeats(sData.seats || []);
 
           const count = Math.max(1, Math.min(5, Number(searchParams.get('passengers') || 1)));
           const firstName = searchParams.get('firstPassenger') || '';
@@ -225,24 +226,37 @@ export default function CheckoutPage() {
                         }}
                         required
                       />
-                      <select
-                        className="ui-select"
-                        value={p.seat}
-                        onChange={(e) => {
-                          const copy = [...passengers];
-                          copy[idx].seat = e.target.value;
-                          setPassengers(copy);
+                      <button
+                        type="button"
+                        onClick={() => setSeatPickerIdx(idx)}
+                        className="ui-btn-secondary"
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 12,
+                          fontSize: '0.86rem',
+                          fontWeight: 700,
+                          borderColor: p.seat ? '#10b981' : undefined,
+                          color: p.seat ? '#059669' : undefined,
                         }}
                       >
-                        <option value="">Auto-assign seat</option>
-                        {availableSeats.slice(0, 50).map((s) => (
-                          <option key={s.seat_number} value={s.seat_number}>
-                            {s.seat_number} ({s.seat_class})
-                          </option>
-                        ))}
-                      </select>
+                        {p.seat ? 'Seat Selected ✓' : 'Select Seat Map'}
+                      </button>
                     </div>
                   ))}
+                  <VisualSeatMap
+                    open={seatPickerIdx !== null}
+                    onClose={() => setSeatPickerIdx(null)}
+                    mode={trip.mode}
+                    serviceName={trip.service_name}
+                    seats={availableSeats}
+                    selectedSeat={seatPickerIdx !== null ? (passengers[seatPickerIdx]?.seat || '') : ''}
+                    onSelectSeat={(seatNo) => {
+                      if (seatPickerIdx === null) return;
+                      const copy = [...passengers];
+                      copy[seatPickerIdx].seat = seatNo;
+                      setPassengers(copy);
+                    }}
+                  />
                 </div>
               </div>
             )}
