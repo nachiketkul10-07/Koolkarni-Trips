@@ -149,7 +149,7 @@ export default function PaymentPage() {
 
       {b && (
         <div className="kt-checkout-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(260px, 0.85fr)', gap: 22, alignItems: 'start' }}>
-          <div className="ui-card" style={{ padding: 26 }}>
+          <div className="ui-card" style={{ padding: 26, minWidth: 0, width: '100%', overflow: 'hidden' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, paddingBottom: 14, marginBottom: 16, borderBottom: '1px solid var(--kt-line)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <ShieldCheck size={20} color="#10b981" />

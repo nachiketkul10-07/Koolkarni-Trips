@@ -224,7 +224,8 @@ export default function TicketViewPage() {
                   <InfoBox label="Arrival" value={fmt(t.arrival_at)} />
                 </div>
 
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem', marginBottom: 14 }}>
+                <div style={{ overflowX: 'auto', marginBottom: 14 }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
                   <thead>
                     <tr style={{ background: '#f1f5f9' }}>
                       <th style={thStyle}>#</th>
@@ -244,6 +245,7 @@ export default function TicketViewPage() {
                     ))}
                   </tbody>
                 </table>
+                </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', padding: 12, borderRadius: 8 }}>
                   <small style={{ color: '#64748b' }}>Valid Government Photo ID required during journey.</small>
                   <QrSvg />

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Check, X } from 'lucide-react';
 
@@ -105,7 +106,7 @@ export default function VisualSeatMap({
   const activeRows = deck === 'upper' && upperRows.length ? upperRows : lowerRows;
   const splitAt = colsPerRow === 3 ? 1 : colsPerRow === 4 ? 2 : 3;
 
-  return (
+  return createPortal(
     <AnimatePresence>
       <motion.div
         initial={{ opacity: 0 }}
@@ -115,9 +116,9 @@ export default function VisualSeatMap({
         style={{
           position: 'fixed',
           inset: 0,
-          background: 'rgba(7, 24, 32, 0.68)',
-          backdropFilter: 'blur(4px)',
-          zIndex: 9995,
+          background: 'rgba(7, 24, 32, 0.72)',
+          backdropFilter: 'blur(5px)',
+          zIndex: 99950,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -325,6 +326,7 @@ export default function VisualSeatMap({
           </div>
         </motion.div>
       </motion.div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
