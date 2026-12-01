@@ -162,11 +162,11 @@ def make_normalization_diagram():
 
     # Summary Footer Box
     draw_box(d, 36, 520, 1428, 250, "Why 3NF Matters in Our Travel Platform (Key Normalization Examples)", [
-        "1. Geography Separation: Extracting LOCATIONS(id, city, state, country) ensures 16,452 hotels and 178,294 transport services store only a 8-byte location_id FK.",
+        "1. Geography Separation: Extracting LOCATIONS(id, city, state, country) ensures 16,461 hotels and 178,362 transport services store only an 8-byte location_id FK.",
         "2. Role Normalization: Extracting ROLES(id, name) from USERS prevents string duplication and enforces strict RBAC ('traveler', 'operator', 'admin').",
-        "3. Rate & Inventory Separation: ROOM_TYPES(id, hotel_id, nightly_rate, inventory) allows one hotel to offer Deluxe, Suite, and Villa pricing independently.",
+        "3. Rate & Inventory Separation: ROOM_TYPES(id, hotel_id, nightly_rate, inventory) & HOTEL_IMAGES separate room rates and room/exterior photos from hotel metadata.",
         "4. Reservation Locking Isolation: SEAT_RESERVATIONS(trip_id, seat_number, booking_id) separates seat locking from PASSENGERS so cancelled seats release cleanly.",
-        "5. Financial Auditability: PAYMENTS, CANCELLATIONS, and REFUNDS are separate 3NF tables linked via booking_id FK, maintaining complete ledger history."
+        "5. Financial Auditability: PAYMENTS, CANCELLATIONS, and REFUNDS are separate 3NF tables linked via booking_id & payment_id FKs, preserving full ledger history."
     ], "#1E293B")
 
     img.save(os.path.join(OUT_DIR, "normalization_flow.png"))
@@ -182,42 +182,42 @@ def make_architecture_diagram():
 
     # Tier 1
     draw_box(d, 50, 130, 380, 320, "TIER 1: Presentation (React 19 + Vite)", [
-        "- OpeningSplash & HomePage (Search)",
+        "- OpeningSplash, CustomCursor (60fps) & HomePage",
         "- TransportPage (Coach Ext/Interior + Seats)",
-        "- HotelsPage (Date Overlap Availability)",
-        "- CheckoutPage (Idempotency-Key Generator)",
-        "- PaymentPage (UPI / Card / NetBanking)",
+        "- HotelsPage (Property + Room Photo Galleries)",
+        "- CheckoutPage (Room Types + Idempotency-Key)",
+        "- PaymentPage (UPI / Card / Test Settlement)",
         "- TicketViewPage (Flight/Train/Bus/Hotel)",
-        "- AdminPage (India Network Map & Charts)",
-        "- AiAssistant (Hinglish/Minglish/MR/HI/EN)"
+        "- AdminPage (India Network Map & Recharts)",
+        "- AiAssistant (Multilingual + Indic/Smart Q&A)"
     ], "#0369A1")
 
     # Tier 2
     draw_box(d, 530, 130, 420, 320, "TIER 2: Application API (Express 5)", [
-        "- server.js: Static Dist + RBAC Auth Middleware",
-        "- routes-realdata.js: 558k Places & Search",
+        "- server.js: Static Dist, Proxy CSRF & RBAC Auth",
+        "- db-adapter.js: Dual MySQL 8.0 / PostgreSQL Pool",
+        "- routes-realdata.js: 558,014 Places & Search",
         "- local-inventory.js: All City-Pair Materializer",
-        "- routes-extra.js: Bookings, Operator, Admin",
+        "- routes-extra.js: Bookings, Operator & Hotels",
         "- local-payment-routes.js: Settlement & Refunds",
-        "- local-catalog-admin.js: Map & Audit Logs",
-        "- chat-routes.js: Multilingual DB Chatbot",
-        "- Salted scrypt Auth + HMAC Session Cookies"
+        "- local-catalog-admin.js: Map, Stats & Audit",
+        "- chat-routes.js: Question-Aware DB Chatbot"
     ], "#7C3AED")
 
     # Tier 3
-    draw_box(d, 1050, 130, 400, 320, "TIER 3: Database (MySQL 8.0 InnoDB)", [
+    draw_box(d, 1050, 130, 400, 320, "TIER 3: Database (MySQL 8.0 / PostgreSQL)", [
         "- 3NF Relational Schema (25+ Tables)",
-        "- Stored Procedures:",
-        "    sp_book_transport_seat",
+        "- Live Cloud DB on Antideploy PostgreSQL (253 MB)",
+        "- Stored Procedures: sp_book_transport_seat,",
         "    sp_cancel_booking_with_refund",
-        "- Triggers:",
-        "    trg_payment_audit, booking_status_audit",
+        "- Triggers: trg_payment_audit, booking_status_audit",
         "- Views: vw_popular_routes, vw_hotel_analytics",
+        "- 558,014 Places | 168,036 Buses | 16,461 Hotels",
         "- Composite B+ Tree Indexes (< 3ms lookup)"
     ], "#0F766E")
 
     draw_line(d, 430, 290, 530, 290, "JSON / HTTP")
-    draw_line(d, 950, 290, 1050, 290, "mysql2 Pool")
+    draw_line(d, 950, 290, 1050, 290, "mysql2 / pg")
 
     # ACID Transaction Flow Box
     draw_box(d, 50, 510, 1400, 300, "ACID Transaction Execution Flow (Row-Level Locking via SELECT ... FOR UPDATE)", [
@@ -233,6 +233,5 @@ def make_architecture_diagram():
     print("Saved architecture_transaction.png")
 
 if __name__ == "__main__":
-    make_er_diagram()
     make_normalization_diagram()
     make_architecture_diagram()
