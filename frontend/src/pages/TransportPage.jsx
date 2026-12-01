@@ -6,25 +6,39 @@ import PlaceAutocomplete from '../components/PlaceAutocomplete';
 import { EmptySearchIllustration } from '../components/TravelIllustrations';
 
 const BUS_EXTERIORS = [
-  '/images/bus1.jpeg',
-  '/images/bus2.jpeg',
-  '/images/bus3.jpeg',
-  '/images/bus5.jpeg',
-  '/images/bus8.jpeg',
-  '/images/bus11.jpeg',
-  '/images/bus13.jpeg',
-  '/images/bus15.jpeg',
+  '/images/bus1.jpeg', '/images/bus2.jpeg', '/images/bus3.jpeg', '/images/bus5.jpeg',
+  '/images/bus8.jpeg', '/images/bus11.jpeg', '/images/bus13.jpeg', '/images/bus15.jpeg',
+  '/images/bus17.jpeg', '/images/bus18.jpeg', '/images/bus19.jpeg', '/images/bus20.jpeg',
+  '/images/bus21.jpeg', '/images/bus22.jpeg',
 ];
 
 const BUS_INTERIORS = [
-  '/images/bus6.jpeg',
-  '/images/bus12.jpeg',
-  '/images/bus4.jpeg',
-  '/images/bus7.jpeg',
-  '/images/bus9.jpeg',
-  '/images/bus10.jpeg',
-  '/images/bus14.jpeg',
-  '/images/bus16.jpeg',
+  '/images/bus6.jpeg', '/images/bus12.jpeg', '/images/bus4.jpeg', '/images/bus7.jpeg',
+  '/images/bus9.jpeg', '/images/bus10.jpeg', '/images/bus14.jpeg', '/images/bus16.jpeg',
+];
+
+const TRAIN_EXTERIORS = [
+  '/images/train1.jpeg', '/images/train2.jpeg', '/images/train3.jpeg', '/images/train4.jpeg',
+  '/images/train5.jpeg', '/images/train6.jpeg', '/images/train7.jpeg', '/images/train8.jpeg',
+  '/images/train9.jpeg', '/images/train10.jpeg', '/images/train11.jpeg', '/images/train12.jpeg',
+  '/images/train.webp',
+];
+
+const TRAIN_INTERIORS = [
+  '/images/train_in1.jpeg', '/images/train_in2.jpeg', '/images/train_in3.jpeg', '/images/train_in4.jpeg',
+  '/images/train_in5.jpeg', '/images/train_in6.jpeg', '/images/train_in7.jpeg', '/images/train_in8.jpeg',
+];
+
+const FLIGHT_EXTERIORS = [
+  '/images/flight1.jpeg', '/images/flight2.jpeg', '/images/flight3.jpeg', '/images/flight4.jpeg',
+  '/images/flight5.jpeg', '/images/flight6.jpeg', '/images/flight7.jpeg', '/images/flight8.jpeg',
+  '/images/flight9.jpeg', '/images/flight10.jpeg', '/images/flight11.jpeg', '/images/flight12.jpeg',
+  '/images/flight.webp',
+];
+
+const FLIGHT_INTERIORS = [
+  '/images/flight_in1.jpeg', '/images/flight_in2.jpeg', '/images/flight_in3.jpeg', '/images/flight_in4.jpeg',
+  '/images/flight_in5.jpeg', '/images/flight_in6.jpeg', '/images/flight_in7.jpeg', '/images/flight_in8.jpeg',
 ];
 
 function TripCard({ trip, index }) {
@@ -49,14 +63,12 @@ function TripCard({ trip, index }) {
     return () => { mounted = false; };
   }, [trip.id, trip.bookable, trip.dataSource]);
 
-  const isBus = trip.mode === 'bus';
-  const extImg = BUS_EXTERIORS[Math.abs(Number(trip.id) || index) % BUS_EXTERIORS.length];
-  const intImg = BUS_INTERIORS[Math.abs(Number(trip.id) || index) % BUS_INTERIORS.length];
-  const imgSrc = isBus
-    ? (showInside ? intImg : extImg)
-    : trip.mode === 'train'
-      ? '/images/train.webp'
-      : '/images/flight.webp';
+  const seed = Math.abs(Number(trip.id) || 0) + index;
+  const extPool = trip.mode === 'train' ? TRAIN_EXTERIORS : trip.mode === 'flight' ? FLIGHT_EXTERIORS : BUS_EXTERIORS;
+  const intPool = trip.mode === 'train' ? TRAIN_INTERIORS : trip.mode === 'flight' ? FLIGHT_INTERIORS : BUS_INTERIORS;
+  const extImg = extPool[seed % extPool.length];
+  const intImg = intPool[seed % intPool.length];
+  const imgSrc = showInside ? intImg : extImg;
 
   const ratingScore = (4.5 + ((Math.abs(Number(trip.id) * 7) % 5) * 0.1)).toFixed(1);
   const ratingCount = 420 + (Math.abs(Number(trip.id) * 31) % 1200);
@@ -134,32 +146,30 @@ function TripCard({ trip, index }) {
           <span style={{ color: '#e2e8f0', fontWeight: 500 }}>({ratingCount})</span>
         </div>
 
-        {isBus && (
-          <button
-            type="button"
-            onClick={() => setShowInside((v) => !v)}
-            style={{
-              position: 'absolute',
-              top: 10,
-              right: 10,
-              background: showInside ? '#10b981' : 'rgba(255,255,255,0.92)',
-              color: showInside ? '#ffffff' : '#071820',
-              border: 0,
-              padding: '5px 10px',
-              borderRadius: 8,
-              fontSize: '0.74rem',
-              fontWeight: 800,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
-            }}
-          >
-            <Eye size={13} />
-            <span>{showInside ? 'Inside View ✓' : 'See Inside'}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setShowInside((v) => !v)}
+          style={{
+            position: 'absolute',
+            top: 10,
+            right: 10,
+            background: showInside ? '#10b981' : 'rgba(255,255,255,0.92)',
+            color: showInside ? '#ffffff' : '#071820',
+            border: 0,
+            padding: '5px 10px',
+            borderRadius: 8,
+            fontSize: '0.74rem',
+            fontWeight: 800,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+          }}
+        >
+          <Eye size={13} />
+          <span>{showInside ? 'Inside View ✓' : 'See Inside'}</span>
+        </button>
       </div>
 
       {/* Content */}
