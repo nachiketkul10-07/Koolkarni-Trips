@@ -1,5 +1,5 @@
 -- Koolkarni Trips DBMS laboratory query set (MySQL 8)
--- DDL: database/migrations/*.sql. DML examples follow. Values are illustrative.
+-- DDL: database/migrations/*.sql. DML 
 
 -- DML: update, insert and delete (use a test schema/transaction in a viva).
 UPDATE users SET phone='+91-9000000000' WHERE username='demo-traveler';
