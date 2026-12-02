@@ -3,6 +3,7 @@ const crypto=require('node:crypto');
 
 module.exports=function registerLocalPaymentRoutes(app,{pool,auth}){
   const enabled=()=>process.env.ENABLE_TEST_PAYMENTS==='true'||(process.env.NODE_ENV!=='production'&&process.env.ENABLE_TEST_PAYMENTS!=='false');
+  const recordAudit=async(c,{actorId,entityType,entityId,action,oldState=null,newState=null,notes=null,ip=null})=>{await c.execute('INSERT INTO audit_trail(actor_user_id,entity_type,entity_id,action,old_state,new_state,notes,ip_address) VALUES(?,?,?,?,?,?,?,?)',[actorId||null,entityType,entityId,action,oldState?JSON.stringify(oldState):null,newState?JSON.stringify(newState):null,notes,ip?String(ip).slice(0,45):null])};
   const qrSecret=()=>process.env.SESSION_SECRET||'development-only-change-me';
   function signQrToken(payload){const b=Buffer.from(JSON.stringify(payload)).toString('base64url');return b+'.'+crypto.createHmac('sha256',qrSecret()).update(b).digest('base64url')}
   function verifyQrToken(raw){try{const [b,sig]=String(raw||'').split('.');if(!b||!sig)return null;const exp=crypto.createHmac('sha256',qrSecret()).update(b).digest();const got=Buffer.from(sig,'base64url');if(got.length!==exp.length||!crypto.timingSafeEqual(exp,got))return null;const d=JSON.parse(Buffer.from(b,'base64url').toString('utf8'));if(!d||d.exp<Date.now())return null;return d}catch{return null}}
@@ -30,6 +31,7 @@ module.exports=function registerLocalPaymentRoutes(app,{pool,auth}){
       const transactionRef=`KTTEST-${crypto.randomBytes(12).toString('hex').toUpperCase()}`;
       await c.execute("INSERT INTO payments(booking_id,transaction_ref,amount,status,mode) VALUES(?,?,?,'succeeded','demo')",[booking.id,transactionRef,booking.total]);
       await c.execute("UPDATE bookings SET status='confirmed',payment_status='paid' WHERE id=? AND status='pending' AND payment_status='unpaid'",[booking.id]);
+      await recordAudit(c,{actorId:req.user.id,entityType:'booking',entityId:booking.id,action:'payment_confirmed',oldState:{status:booking.status,payment_status:booking.payment_status},newState:{status:'confirmed',payment_status:'paid',transactionRef},notes:`Payment settled (${transactionRef})`,ip:req.ip});
       await c.commit();
       res.json({booking:{id:booking.id,reference:booking.reference,status:'confirmed',paymentStatus:'paid'},payment:{status:'succeeded',mode:'demo',transactionRef,amount:Number(booking.total),chargeTaken:false},notice:'Local test payment recorded. No money was charged; this confirms only an internal Koolkarni Trips reservation.'});
     }catch(error){await c.rollback();res.status(error.status||500).json({error:error.status?error.message:'Local test payment failed'})}finally{c.release()}
@@ -74,6 +76,7 @@ module.exports=function registerLocalPaymentRoutes(app,{pool,auth}){
       const transactionRef=`KTUPI-${crypto.randomBytes(10).toString('hex').toUpperCase()}`;
       await c.execute("INSERT INTO payments(booking_id,transaction_ref,amount,status,mode) VALUES(?,?,?,'succeeded','demo')",[booking.id,transactionRef,booking.total]);
       await c.execute("UPDATE bookings SET status='confirmed',payment_status='paid' WHERE id=? AND status='pending' AND payment_status='unpaid'",[booking.id]);
+      await recordAudit(c,{actorId:data.uid,entityType:'booking',entityId:booking.id,action:'upi_qr_payment_confirmed',oldState:{status:booking.status,payment_status:booking.payment_status},newState:{status:'confirmed',payment_status:'paid',transactionRef},notes:`UPI QR payment settled (${transactionRef})`,ip:req.ip});
       await c.commit();
       res.json({ok:true,booking:{id:booking.id,reference:booking.reference,status:'confirmed',paymentStatus:'paid',transactionRef}});
     }catch(error){await c.rollback();res.status(error.status||500).json({error:error.status?error.message:'Mobile payment confirmation failed'})}finally{c.release()}
@@ -107,6 +110,7 @@ module.exports=function registerLocalPaymentRoutes(app,{pool,auth}){
       const [cancel]=await c.execute('INSERT INTO cancellations(booking_id,requested_by,reason,status,refund_amount) VALUES(?,?,?,?,?)',[booking.id,req.user.id,String(req.body?.reason||'').slice(0,500)||null,cancellationStatus,refundAmount]);
       await c.execute("UPDATE bookings SET status='cancelled' WHERE id=?",[booking.id]);
       await c.execute('DELETE FROM seat_reservations WHERE booking_id=?',[booking.id]);
+      await recordAudit(c,{actorId:req.user.id,entityType:'booking',entityId:booking.id,action:'cancel_booking',oldState:{status:booking.status,payment_status:booking.payment_status},newState:{status:'cancelled',refundAmount,paymentAction},notes:String(req.body?.reason||'').slice(0,200)||'Booking cancelled & inventory released',ip:req.ip});
       await c.commit();
       res.json({status:'cancelled',refundAmount,paymentAction,cancellationId:cancel.insertId,testRefund:paymentAction==='local_test_refund',notice:paymentAction==='local_test_refund'?'Test refund recorded locally; no money moved.':'Unpaid internal reservation cancelled; no refund was required.'});
     }catch(error){await c.rollback();res.status(error.status||500).json({error:error.status?error.message:'Cancellation failed'})}finally{c.release()}
