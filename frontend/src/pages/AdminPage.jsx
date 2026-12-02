@@ -431,8 +431,8 @@ export default function AdminPage() {
                     {submissions.map((s) => (
                       <div key={s.id} style={{ padding: 16, borderRadius: 12, background: 'var(--kt-soft-surface)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
                         <div>
-                          <strong style={{ textTransform: 'capitalize' }}>{s.listing_type}</strong> · Listing #{s.listing_id}
-                          <div style={{ fontSize: '0.85rem', color: 'var(--kt-muted)' }}>Operator: {s.full_name} (@{s.username})</div>
+                          <strong style={{ textTransform: 'capitalize' }}>{s.listing_type}</strong> · {s.listing_name || `Listing #${s.listing_id}`} {s.listing_location ? `(${s.listing_location})` : ''}
+                          <div style={{ fontSize: '0.85rem', color: 'var(--kt-muted)' }}>Operator: {s.full_name} (@{s.username}) · Listing #{s.listing_id}</div>
                         </div>
                         <div style={{ display: 'flex', gap: 8 }}>
                           <button type="button" className="ui-btn-primary" style={{ padding: '8px 14px' }} onClick={() => handleSubmissionDecision(s.id, 'approve')}>Approve</button>

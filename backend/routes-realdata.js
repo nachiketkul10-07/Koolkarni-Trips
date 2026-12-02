@@ -77,7 +77,7 @@ module.exports=function registerRealDataRoutes(app,{pool,auth,roles}){
        AND ((l1.city=? AND l1.state=? AND l1.country=? AND l2.city=? AND l2.state=? AND l2.country=?)
             OR (s.mode='flight' AND s.origin_airport_id=? AND s.destination_airport_id=?))
        AND t.capacity-COALESCE(used.reserved,0)>0 AND (?='' OR DATE(t.departure_at)=?)
-     ORDER BY FIELD(s.mode,?,?,?),t.departure_at LIMIT 100`,
+     ORDER BY (s.data_source='operator') DESC,FIELD(s.mode,?,?,?),t.departure_at LIMIT 100`,
     [...searchModes,origin.name,origin.admin1Name||origin.admin1Code||origin.countryName,origin.countryName,destination.name,destination.admin1Name||destination.admin1Code||destination.countryName,destination.countryName,originAirport?.id||null,destinationAirport?.id||null,date,date,...searchModes]
    );
     const trips=rows.map(trip=>({...trip,catalogType:trip.dataSource==='internal'?'Koolkarni Trips local catalogue':'Approved operator inventory'}));

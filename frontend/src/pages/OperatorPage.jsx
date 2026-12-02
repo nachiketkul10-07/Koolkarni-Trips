@@ -5,6 +5,7 @@ import {
   XCircle, ShieldAlert, Lock, RefreshCw, Layers, Trash2
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import PlaceAutocomplete from '../components/PlaceAutocomplete';
 
 export default function OperatorPage() {
   const { user, authLoading } = useApp();
@@ -38,7 +39,8 @@ export default function OperatorPage() {
   // Hotel form
   const [hotelForm, setHotelForm] = useState({
     name: '',
-    city: 'Pune',
+    propertyType: 'Hotel',
+    city: 'Pune, Maharashtra, India',
     address: '',
     description: '',
     roomTypes: [{ name: 'Deluxe Room', capacity: '2', nightlyRate: '2800', inventory: '10' }],
@@ -141,6 +143,7 @@ export default function OperatorPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: hotelForm.name.trim(),
+          propertyType: hotelForm.propertyType,
           city: hotelForm.city.trim(),
           address: hotelForm.address.trim(),
           description: hotelForm.description.trim(),
@@ -154,10 +157,11 @@ export default function OperatorPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not submit hotel');
-      setNotice(`Hotel submission #${data.submissionId} sent to Admin for approval.`);
+      setNotice(`Stay submission #${data.submissionId} for ${data.city || hotelForm.city} sent to Admin for approval.`);
       setHotelForm({
         name: '',
-        city: 'Pune',
+        propertyType: 'Hotel',
+        city: 'Pune, Maharashtra, India',
         address: '',
         description: '',
         roomTypes: [{ name: 'Deluxe Room', capacity: '2', nightlyRate: '2800', inventory: '10' }],
@@ -411,11 +415,11 @@ export default function OperatorPage() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
                 <div>
                   <label style={lbl}>Origin City</label>
-                  <input className="ui-input" required value={tripForm.from} onChange={(e) => setTripForm({ ...tripForm, from: e.target.value })} />
+                  <PlaceAutocomplete value={tripForm.from} onChange={(v) => setTripForm({ ...tripForm, from: v })} placeholder="Origin city..." />
                 </div>
                 <div>
                   <label style={lbl}>Destination City</label>
-                  <input className="ui-input" required value={tripForm.to} onChange={(e) => setTripForm({ ...tripForm, to: e.target.value })} />
+                  <PlaceAutocomplete value={tripForm.to} onChange={(v) => setTripForm({ ...tripForm, to: v })} placeholder="Destination city..." />
                 </div>
               </div>
 
@@ -457,14 +461,24 @@ export default function OperatorPage() {
             <PermissionLockedBanner message="Hotel submission is currently disabled for your operator account by Admin." />
           ) : (
             <form onSubmit={handleHotelSubmit} style={{ display: 'grid', gap: 14 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
                 <div>
                   <label style={lbl}>Property Name</label>
                   <input className="ui-input" required placeholder="e.g. Sahyadri Heritage Resort" value={hotelForm.name} onChange={(e) => setHotelForm({ ...hotelForm, name: e.target.value })} />
                 </div>
                 <div>
+                  <label style={lbl}>Property Type</label>
+                  <select className="ui-select" value={hotelForm.propertyType} onChange={(e) => setHotelForm({ ...hotelForm, propertyType: e.target.value })}>
+                    <option value="Hotel">Hotel</option>
+                    <option value="Resort">Resort</option>
+                    <option value="Villa">Villa</option>
+                    <option value="Homestay">Homestay</option>
+                    <option value="Apartment">Apartment</option>
+                  </select>
+                </div>
+                <div>
                   <label style={lbl}>City</label>
-                  <input className="ui-input" required value={hotelForm.city} onChange={(e) => setHotelForm({ ...hotelForm, city: e.target.value })} />
+                  <PlaceAutocomplete value={hotelForm.city} onChange={(v) => setHotelForm({ ...hotelForm, city: v })} placeholder="Search city..." />
                 </div>
               </div>
 

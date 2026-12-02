@@ -178,6 +178,13 @@ async function ensurePostgresInitialized(pool) {
     await pool.query(
       `UPDATE hotel_images SET relative_path = COALESCE(relative_path, LTRIM(image_url, '/')), image_kind = COALESCE(image_kind, 'exterior') WHERE relative_path IS NULL AND image_url IS NOT NULL`
     );
+    await pool.query(
+      `INSERT INTO operator_profiles(user_id, business_name, approval_status, can_submit_trips, can_submit_hotels, can_view_bookings)
+       SELECT u.id, COALESCE(u.full_name || ' Travel Services', 'Operator Fleet'), 'approved', TRUE, TRUE, TRUE
+       FROM users u JOIN roles r ON r.id = u.role_id
+       WHERE r.name = 'operator'
+       ON CONFLICT (user_id) DO NOTHING`
+    );
     const [check] = await pool.query("SELECT to_regclass('public.roles') AS exists_tbl");
     if (check[0]?.exists_tbl) return;
   } catch (e) {
