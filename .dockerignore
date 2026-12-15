@@ -1,0 +1,12 @@
+.git
+node_modules
+frontend/node_modules
+frontend/dist
+database/backups
+database/seeds
+DBMS_EVALUATION_DOCS
+docs
+*.log
+*.zip
+.env
+.antideploy.json
