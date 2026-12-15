@@ -186,8 +186,8 @@ async function ensurePostgresInitialized(pool) {
        ON CONFLICT (user_id) DO NOTHING`
     );
     const [check] = await pool.query("SELECT to_regclass('public.roles') AS exists_tbl");
-    const [[hotelCnt]] = await pool.query("SELECT COALESCE((SELECT COUNT(*) FROM hotels WHERE data_source='internal'), 0) AS n").catch(() => [{ n: 0 }]);
-    if (check[0]?.exists_tbl && Number(hotelCnt?.n || 0) >= 25) return;
+    const [[hotelCnt]] = await pool.query("SELECT COALESCE((SELECT COUNT(*) FROM hotels WHERE internal_key LIKE 'pg-hotel-%-%'), 0) AS n").catch(() => [{ n: 0 }]);
+    if (check[0]?.exists_tbl && Number(hotelCnt?.n || 0) >= 30) return;
   } catch (e) {
     console.error('Postgres pre-init warning:', e.message);
   }
@@ -357,6 +357,10 @@ async function ensurePostgresInitialized(pool) {
       ['Radisson Wardha Road Hotel', 'Hotel', 'Wardha Road, Nagpur 440015', 'Nagpur', 'Maharashtra', 6400, '/images/hotel74.jpeg'],
     ];
 
+    await pgPool.query(
+      `DELETE FROM hotels WHERE internal_key ~ '^pg-hotel-[0-9]+$'
+       AND NOT EXISTS (SELECT 1 FROM hotel_booking_details d WHERE d.hotel_id = hotels.id)`
+    );
     for (let i = 0; i < hotelsSeed.length; i++) {
       const [hName, pType, addr, city, state, rate, img] = hotelsSeed[i];
       const relPath = img.replace(/^\//, '');
@@ -366,11 +370,12 @@ async function ensurePostgresInitialized(pool) {
       const cityInfo = cities.find((c) => c[1] === city && c[2] === state);
       const lat = cityInfo ? cityInfo[3] : null;
       const lon = cityInfo ? cityInfo[4] : null;
+      const stableKey = `pg-hotel-${city.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${hName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48)}`;
       const hRes = await pgPool.query(
         `INSERT INTO hotels(provider_id, location_id, name, property_type, address, description, rating, status, data_source, internal_key, latitude, longitude, source_note)
          VALUES(4, $1, $2, $3, $4, 'Verified flagship property with premium amenities.', 4.9, 'approved', 'internal', $5, $6, $7, 'Koolkarni Trips verified catalogue')
-         ON CONFLICT (internal_key) DO UPDATE SET latitude = COALESCE(hotels.latitude, EXCLUDED.latitude), longitude = COALESCE(hotels.longitude, EXCLUDED.longitude), source_note = COALESCE(hotels.source_note, EXCLUDED.source_note) RETURNING id`,
-        [locId, hName, pType, addr, `pg-hotel-${i + 1}`, lat, lon]
+         ON CONFLICT (internal_key) DO UPDATE SET location_id = EXCLUDED.location_id, name = EXCLUDED.name, property_type = EXCLUDED.property_type, address = EXCLUDED.address, latitude = COALESCE(hotels.latitude, EXCLUDED.latitude), longitude = COALESCE(hotels.longitude, EXCLUDED.longitude), source_note = COALESCE(hotels.source_note, EXCLUDED.source_note) RETURNING id`,
+        [locId, hName, pType, addr, stableKey, lat, lon]
       );
       const hotelId = hRes.rows[0]?.id;
       if (hotelId) {
