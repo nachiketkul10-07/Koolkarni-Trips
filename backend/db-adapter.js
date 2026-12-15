@@ -186,7 +186,8 @@ async function ensurePostgresInitialized(pool) {
        ON CONFLICT (user_id) DO NOTHING`
     );
     const [check] = await pool.query("SELECT to_regclass('public.roles') AS exists_tbl");
-    if (check[0]?.exists_tbl) return;
+    const [[hotelCnt]] = await pool.query("SELECT COALESCE((SELECT COUNT(*) FROM hotels WHERE data_source='internal'), 0) AS n").catch(() => [{ n: 0 }]);
+    if (check[0]?.exists_tbl && Number(hotelCnt?.n || 0) >= 25) return;
   } catch (e) {
     console.error('Postgres pre-init warning:', e.message);
   }
@@ -196,7 +197,7 @@ async function ensurePostgresInitialized(pool) {
     `CREATE TABLE IF NOT EXISTS schema_migrations (version VARCHAR(120) PRIMARY KEY, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE TABLE IF NOT EXISTS roles (id SERIAL PRIMARY KEY, name VARCHAR(30) UNIQUE NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, role_id INT NOT NULL REFERENCES roles(id) DEFAULT 1, full_name VARCHAR(120) NOT NULL, username VARCHAR(60) UNIQUE NOT NULL, email VARCHAR(254) UNIQUE NOT NULL, phone VARCHAR(30), password_hash VARCHAR(255) NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
-    `CREATE TABLE IF NOT EXISTS user_profiles (user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, preferred_city VARCHAR(100), updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
+    `CREATE TABLE IF NOT EXISTS user_profiles (user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, display_name VARCHAR(120), phone VARCHAR(30), preferred_city VARCHAR(100), preferred_currency VARCHAR(8) DEFAULT 'INR', date_of_birth DATE, gender VARCHAR(30), nationality VARCHAR(80), address VARCHAR(500), emergency_contact_name VARCHAR(120), emergency_contact_phone VARCHAR(30), updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE TABLE IF NOT EXISTS auth_sessions (id BIGSERIAL PRIMARY KEY, token_hash VARCHAR(128) UNIQUE NOT NULL, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TIMESTAMP NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE TABLE IF NOT EXISTS login_events (id BIGSERIAL PRIMARY KEY, user_id BIGINT REFERENCES users(id) ON DELETE SET NULL, identifier_hash VARCHAR(128), succeeded BOOLEAN, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE TABLE IF NOT EXISTS locations (id BIGSERIAL PRIMARY KEY, city VARCHAR(120) NOT NULL, state VARCHAR(120) NOT NULL, country VARCHAR(120) NOT NULL DEFAULT 'India', state_id BIGINT, UNIQUE (city, state, country))`,
@@ -219,16 +220,16 @@ async function ensurePostgresInitialized(pool) {
     `ALTER TABLE IF EXISTS hotel_images ADD COLUMN IF NOT EXISTS relative_path VARCHAR(300)`,
     `ALTER TABLE IF EXISTS hotel_images ADD COLUMN IF NOT EXISTS image_kind VARCHAR(60) DEFAULT 'exterior'`,
     `CREATE TABLE IF NOT EXISTS room_types (id BIGSERIAL PRIMARY KEY, hotel_id BIGINT NOT NULL REFERENCES hotels(id) ON DELETE CASCADE, name VARCHAR(120) NOT NULL, capacity INT NOT NULL DEFAULT 2, nightly_rate NUMERIC(10,2) NOT NULL, inventory INT NOT NULL DEFAULT 10, amenities JSONB)`,
-    `CREATE TABLE IF NOT EXISTS hotel_reviews (id BIGSERIAL PRIMARY KEY, hotel_id BIGINT NOT NULL REFERENCES hotels(id) ON DELETE CASCADE, user_id BIGINT REFERENCES users(id), rating NUMERIC(3,1) NOT NULL, comment TEXT, status VARCHAR(30) DEFAULT 'published', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
+    `CREATE TABLE IF NOT EXISTS hotel_reviews (id BIGSERIAL PRIMARY KEY, hotel_id BIGINT NOT NULL REFERENCES hotels(id) ON DELETE CASCADE, user_id BIGINT REFERENCES users(id), booking_id BIGINT, rating NUMERIC(3,1) NOT NULL, review_text TEXT, comment TEXT, status VARCHAR(30) DEFAULT 'published', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE TABLE IF NOT EXISTS bookings (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id), reference VARCHAR(24) UNIQUE NOT NULL, type VARCHAR(20) NOT NULL, status VARCHAR(30) NOT NULL DEFAULT 'pending', payment_status VARCHAR(30) NOT NULL DEFAULT 'unpaid', subtotal NUMERIC(10,2) NOT NULL, tax NUMERIC(10,2) NOT NULL, total NUMERIC(10,2) NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE TABLE IF NOT EXISTS passengers (id BIGSERIAL PRIMARY KEY, booking_id BIGINT NOT NULL REFERENCES bookings(id) ON DELETE CASCADE, full_name VARCHAR(120) NOT NULL, age INT, seat_number VARCHAR(20))`,
     `CREATE TABLE IF NOT EXISTS seat_reservations (trip_id BIGINT NOT NULL REFERENCES transport_trips(id), seat_number VARCHAR(20) NOT NULL, booking_id BIGINT NOT NULL REFERENCES bookings(id) ON DELETE CASCADE, PRIMARY KEY (trip_id, seat_number))`,
-    `CREATE TABLE IF NOT EXISTS transport_booking_details (booking_id BIGINT PRIMARY KEY REFERENCES bookings(id) ON DELETE CASCADE, trip_id BIGINT NOT NULL REFERENCES transport_trips(id))`,
+    `CREATE TABLE IF NOT EXISTS transport_booking_details (booking_id BIGINT PRIMARY KEY REFERENCES bookings(id) ON DELETE CASCADE, trip_id BIGINT NOT NULL REFERENCES transport_trips(id), fare_class VARCHAR(80))`,
     `CREATE TABLE IF NOT EXISTS hotel_booking_details (booking_id BIGINT PRIMARY KEY REFERENCES bookings(id) ON DELETE CASCADE, hotel_id BIGINT NOT NULL REFERENCES hotels(id), room_type_id BIGINT NOT NULL REFERENCES room_types(id), check_in DATE NOT NULL, check_out DATE NOT NULL, rooms INT NOT NULL, guests INT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS hotel_guests (id BIGSERIAL PRIMARY KEY, booking_id BIGINT NOT NULL REFERENCES bookings(id) ON DELETE CASCADE, full_name VARCHAR(120) NOT NULL, age INT)`,
-    `CREATE TABLE IF NOT EXISTS payments (id BIGSERIAL PRIMARY KEY, booking_id BIGINT NOT NULL REFERENCES bookings(id), transaction_ref VARCHAR(60) UNIQUE, amount NUMERIC(10,2) NOT NULL, mode VARCHAR(30), status VARCHAR(30), paid_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
+    `CREATE TABLE IF NOT EXISTS payments (id BIGSERIAL PRIMARY KEY, booking_id BIGINT NOT NULL REFERENCES bookings(id), transaction_ref VARCHAR(60) UNIQUE, amount NUMERIC(10,2) NOT NULL, mode VARCHAR(30), status VARCHAR(30), paid_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE TABLE IF NOT EXISTS cancellations (id BIGSERIAL PRIMARY KEY, booking_id BIGINT NOT NULL REFERENCES bookings(id), requested_by BIGINT REFERENCES users(id), reason VARCHAR(500), status VARCHAR(30), refund_amount NUMERIC(10,2) DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
-    `CREATE TABLE IF NOT EXISTS refunds (id BIGSERIAL PRIMARY KEY, booking_id BIGINT NOT NULL REFERENCES bookings(id), amount NUMERIC(10,2) NOT NULL, status VARCHAR(30), transaction_ref VARCHAR(60), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
+    `CREATE TABLE IF NOT EXISTS refunds (id BIGSERIAL PRIMARY KEY, booking_id BIGINT NOT NULL REFERENCES bookings(id), payment_id BIGINT, amount NUMERIC(10,2) NOT NULL, status VARCHAR(30), transaction_ref VARCHAR(60), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE TABLE IF NOT EXISTS booking_status_history (id BIGSERIAL PRIMARY KEY, booking_id BIGINT NOT NULL REFERENCES bookings(id) ON DELETE CASCADE, old_status VARCHAR(30), new_status VARCHAR(30), changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE TABLE IF NOT EXISTS request_idempotency (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, idempotency_key VARCHAR(120) NOT NULL, booking_id BIGINT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE (user_id, idempotency_key))`,
     `CREATE TABLE IF NOT EXISTS audit_trail (id BIGSERIAL PRIMARY KEY, actor_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL, entity_type VARCHAR(40) NOT NULL, entity_id BIGINT NOT NULL, action VARCHAR(40) NOT NULL, old_state JSONB, new_state JSONB, notes VARCHAR(500), ip_address VARCHAR(45), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
@@ -320,17 +321,40 @@ async function ensurePostgresInitialized(pool) {
       );
     }
 
-    // Seed flagship hotels
+    // Seed flagship & regional stays across major Indian cities (distinct names & images)
     const hotelsSeed = [
       ['Taj Fort Aguada Resort & Spa', 'Resort', 'Sinquerim, Candolim, Goa 403515', 'Goa', 'Goa', 14500, '/images/hotel10.jpeg'],
+      ['W Goa Vagator Cliff Resort', 'Resort', 'Vagator Beach, Bardez, Goa 403509', 'Goa', 'Goa', 16200, '/images/hotel11.jpeg'],
+      ['Casa de Candolim Coastal Villa', 'Villa', 'Candolim Main Rd, North Goa 403515', 'Goa', 'Goa', 8900, '/images/hotel12.jpeg'],
+      ['Fontainhas Heritage Homestay', 'Homestay', 'Mala Latin Quarter, Panjim, Goa 403001', 'Goa', 'Goa', 4200, '/images/hotel13.jpeg'],
       ['The Taj Mahal Palace', 'Hotel', 'Apollo Bunder, Colaba, Mumbai 400001', 'Mumbai', 'Maharashtra', 19500, '/images/hotel1.jpeg'],
+      ['Trident Nariman Point Suites', 'Hotel', 'Marine Drive, Nariman Point, Mumbai 400021', 'Mumbai', 'Maharashtra', 12400, '/images/hotel2.jpeg'],
+      ['Pali Hill Boutique Apartment', 'Apartment', 'Bandra West, Mumbai 400050', 'Mumbai', 'Maharashtra', 6800, '/images/hotel3.jpeg'],
       ['JW Marriott Hotel Pune', 'Hotel', 'Senapati Bapat Road, Pune 411053', 'Pune', 'Maharashtra', 11200, '/images/hotel15.jpeg'],
+      ['Conrad Koregaon Park Retreat', 'Resort', 'Mangaldas Rd, Koregaon Park, Pune 411001', 'Pune', 'Maharashtra', 9800, '/images/hotel16.jpeg'],
+      ['Deccan Terrace Villa Pune', 'Villa', 'Law College Rd, Erandwane, Pune 411004', 'Pune', 'Maharashtra', 5400, '/images/hotel17.jpeg'],
       ['Taj Lake Palace Udaipur', 'Hotel', 'Lake Pichola, Udaipur, Rajasthan 313001', 'Udaipur', 'Rajasthan', 28000, '/images/hotel38.jpeg'],
+      ['Fateh Sagar Courtyard Villa', 'Villa', 'Rani Road, Udaipur, Rajasthan 313001', 'Udaipur', 'Rajasthan', 8400, '/images/hotel39.jpeg'],
       ['Rambagh Palace Jaipur', 'Resort', 'Bhawani Singh Road, Jaipur 302005', 'Jaipur', 'Rajasthan', 24000, '/images/hotel78.jpeg'],
+      ['Amer Fort Haveli Homestay', 'Homestay', 'C-Scheme, Jaipur, Rajasthan 302001', 'Jaipur', 'Rajasthan', 4800, '/images/hotel79.jpeg'],
       ['ITC Gardenia Luxury Hotel', 'Hotel', '1 Residency Road, Bengaluru 560025', 'Bengaluru', 'Karnataka', 10500, '/images/hotel70.jpeg'],
+      ['Indiranagar Grove Apartments', 'Apartment', '100 Feet Road, Indiranagar, Bengaluru 560038', 'Bengaluru', 'Karnataka', 5900, '/images/hotel71.jpeg'],
       ['Brunton Boatyard Heritage Hotel', 'Hotel', '1/498 Calvathy Road, Fort Kochi 682001', 'Kochi', 'Kerala', 12000, '/images/hotel30.jpeg'],
+      ['Malabar Waterview Homestay', 'Homestay', 'Princess Street, Fort Kochi 682001', 'Kochi', 'Kerala', 4500, '/images/hotel31.jpeg'],
       ['The Imperial New Delhi', 'Hotel', 'Janpath Lane, Connaught Place, New Delhi 110001', 'Delhi', 'Delhi', 16500, '/images/hotel20.jpeg'],
+      ['Hauz Khas Greens Boutique', 'Apartment', 'Hauz Khas Enclave, New Delhi 110016', 'Delhi', 'Delhi', 6400, '/images/hotel21.jpeg'],
       ['The Oberoi Grand Kolkata', 'Hotel', '15 Jawaharlal Nehru Road, Kolkata 700013', 'Kolkata', 'West Bengal', 9500, '/images/hotel26.jpeg'],
+      ['Park Street Heritage Manor', 'Homestay', 'Park Street, Kolkata 700016', 'Kolkata', 'West Bengal', 4600, '/images/hotel27.jpeg'],
+      ['ITC Grand Chola Chennai', 'Hotel', 'Guindy, Chennai, Tamil Nadu 600032', 'Chennai', 'Tamil Nadu', 11800, '/images/hotel42.jpeg'],
+      ['Coromandel Coast Beach Villa', 'Villa', 'ECR Neelankarai, Chennai 600115', 'Chennai', 'Tamil Nadu', 7200, '/images/hotel43.jpeg'],
+      ['Taj Falaknuma Palace', 'Resort', 'Engine Bowli, Hyderabad 500053', 'Hyderabad', 'Telangana', 22500, '/images/hotel46.jpeg'],
+      ['Banjara Hills Crown Suites', 'Apartment', 'Road No. 12, Banjara Hills, Hyderabad 500034', 'Hyderabad', 'Telangana', 5800, '/images/hotel47.jpeg'],
+      ['Courtyard Sabarmati Riverfront', 'Hotel', 'Satellite Road, Ahmedabad 380015', 'Ahmedabad', 'Gujarat', 7400, '/images/hotel50.jpeg'],
+      ['Manali Cedar Peak Retreat', 'Resort', 'Hadimba Temple Road, Manali 175131', 'Manali', 'Himachal Pradesh', 6900, '/images/hotel54.jpeg'],
+      ['BrijRama Ghat Heritage Stay', 'Hotel', 'Darbhanga Ghat, Varanasi 221001', 'Varanasi', 'Uttar Pradesh', 11200, '/images/hotel58.jpeg'],
+      ['Tapi Diamond Grand Hotel', 'Hotel', 'Dumas Road, Piplod, Surat 395007', 'Surat', 'Gujarat', 6200, '/images/hotel62.jpeg'],
+      ['Lebua Gomti Heritage Resort', 'Resort', 'Mall Avenue, Lucknow 226001', 'Lucknow', 'Uttar Pradesh', 8800, '/images/hotel66.jpeg'],
+      ['Radisson Wardha Road Hotel', 'Hotel', 'Wardha Road, Nagpur 440015', 'Nagpur', 'Maharashtra', 6400, '/images/hotel74.jpeg'],
     ];
 
     for (let i = 0; i < hotelsSeed.length; i++) {
@@ -374,15 +398,17 @@ async function ensurePostgresInitialized(pool) {
       }
     }
 
-    await pgPool.query(
-      `INSERT INTO cancellation_policies(type, name, hours_before_departure, refund_percent, active) VALUES
-       ('bus', 'Standard Bus Refund', 48, 90, 1),
-       ('bus', 'Standard Bus Partial', 24, 50, 1),
-       ('train', 'Rail Cancellation', 48, 90, 1),
-       ('flight', 'Air Cancellation', 48, 90, 1),
-       ('hotel', 'Stay Cancellation', 48, 90, 1)
-       ON CONFLICT DO NOTHING`
-    );
+    const polCnt = await pgPool.query('SELECT COUNT(*) cnt FROM cancellation_policies');
+    if (Number(polCnt.rows[0]?.cnt || 0) === 0) {
+      await pgPool.query(
+        `INSERT INTO cancellation_policies(type, name, hours_before_departure, refund_percent, active) VALUES
+         ('bus', 'Standard Bus Refund', 48, 90, 1),
+         ('bus', 'Standard Bus Partial', 24, 50, 1),
+         ('train', 'Rail Cancellation', 48, 90, 1),
+         ('flight', 'Air Cancellation', 48, 90, 1),
+         ('hotel', 'Stay Cancellation', 48, 90, 1)`
+      );
+    }
 
     console.log('PostgreSQL initialization complete.');
   } catch (err) {
