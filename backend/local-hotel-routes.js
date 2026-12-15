@@ -1,6 +1,15 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const { applyHotelFilters } = require('./hotel-filters');
+
+const IMAGES_DIR = path.join(__dirname, '..', 'images');
+const ALL_IMAGE_FILES = fs.existsSync(IMAGES_DIR) ? fs.readdirSync(IMAGES_DIR).sort() : [];
+const HOTEL_EXT_IMGS = ALL_IMAGE_FILES.filter(f => /^hotel\d+\.(jpeg|jpg|webp|png)$/i.test(f)).map(f => `/images/${f}`);
+const ROOM_INT_IMGS = ALL_IMAGE_FILES.filter(f => /^room\d+\.(jpeg|jpg|webp|png)$/i.test(f)).map(f => `/images/${f}`);
+if (!HOTEL_EXT_IMGS.length) HOTEL_EXT_IMGS.push('/images/hotel1.jpeg');
+if (!ROOM_INT_IMGS.length) ROOM_INT_IMGS.push('/images/room1.jpeg');
 
 module.exports = function registerLocalHotelRoutes(app, { pool, resolvePlace, fetchOsmHotels, searchHotelOffers, googlePlaces }) {
   const externalEnabled = () => process.env.ENABLE_EXTERNAL_PROVIDERS === 'true';
@@ -33,8 +42,48 @@ module.exports = function registerLocalHotelRoutes(app, { pool, resolvePlace, fe
         if(fetchOsmHotels)try{directory=await fetchOsmHotels(place)}catch{provider.warning=provider.warning||'Optional external directory is unavailable.'}
       }
       const nights=(Date.parse(checkOut)-Date.parse(checkIn))/86400000;
-      const fallbackImgs=['/images/hotel1.jpeg','/images/hotel10.jpeg','/images/hotel15.jpeg','/images/hotel20.jpeg','/images/hotel26.jpeg','/images/hotel30.jpeg'];
-      const catalog=rows.map(h=>{let images=h.images;if(typeof images==='string')try{images=JSON.parse(images)}catch{images=[]}if(!Array.isArray(images)||!images.length){images=[{url:fallbackImgs[Number(h.id||0)%fallbackImgs.length],caption:h.name,kind:'exterior'}]}return{...h,images,totalPrice:Number((Number(h.nightlyRate)*nights*n).toFixed(2)),provider:h.dataSource==='internal'?'Koolkarni Trips local catalogue':'Approved operator inventory',mapsUrl:h.latitude&&h.longitude?`https://www.google.com/maps/search/?api=1&query=${h.latitude},${h.longitude}`:null,locationAccuracy:'Approximate destination-area coordinates'};});
+      const seenHotelNames=new Set();
+      const usedPrimaryUrls=new Set();
+      const catalog=rows.map((h,idx)=>{
+        let baseName=String(h.name||'Property').trim();
+        let displayName=baseName;
+        if(seenHotelNames.has(displayName.toLowerCase())){
+          displayName=`${baseName} · ${h.roomType||'Suite'}`;
+        }
+        if(seenHotelNames.has(displayName.toLowerCase())){
+          displayName=`${displayName} #${h.roomTypeId||idx+1}`;
+        }
+        seenHotelNames.add(displayName.toLowerCase());
+
+        let dbImgs=h.images;
+        if(typeof dbImgs==='string')try{dbImgs=JSON.parse(dbImgs)}catch{dbImgs=[]}
+        if(!Array.isArray(dbImgs))dbImgs=[];
+
+        const seed=Math.abs(Number(h.id)||0)+idx;
+        let extUrl=dbImgs.find(im=>im?.url&&!/room/i.test(String(im.kind||im.url)))?.url||'';
+        if(!extUrl||usedPrimaryUrls.has(extUrl)){
+          for(let k=0;k<HOTEL_EXT_IMGS.length;k++){
+            const candidate=HOTEL_EXT_IMGS[(seed+k)%HOTEL_EXT_IMGS.length];
+            if(!usedPrimaryUrls.has(candidate)){extUrl=candidate;break;}
+          }
+          if(!extUrl||usedPrimaryUrls.has(extUrl))extUrl=HOTEL_EXT_IMGS[seed%HOTEL_EXT_IMGS.length];
+        }
+        usedPrimaryUrls.add(extUrl);
+
+        const altExtUrl=HOTEL_EXT_IMGS[(seed+17)%HOTEL_EXT_IMGS.length];
+        const roomUrl1=ROOM_INT_IMGS[seed%ROOM_INT_IMGS.length];
+        const roomUrl2=ROOM_INT_IMGS[(seed+7)%ROOM_INT_IMGS.length];
+        const dbRoom=dbImgs.find(im=>im?.url&&/room/i.test(String(im.kind||im.url)));
+        const images=[
+          {url:extUrl,caption:`${displayName} — Exterior`,kind:'PROPERTY_PHOTO'},
+          dbRoom&&dbRoom.url!==roomUrl1?{url:dbRoom.url,caption:`${displayName} — ${h.roomType||'Room'}`,kind:'ROOM_PHOTO'}:null,
+          {url:roomUrl1,caption:`${h.roomType||'Suite'} Interior`,kind:'ROOM_PHOTO'},
+          altExtUrl!==extUrl?{url:altExtUrl,caption:`${displayName} — Lounge & Facade`,kind:'PROPERTY_PHOTO'}:null,
+          {url:roomUrl2,caption:`${displayName} — Deluxe Cabin`,kind:'ROOM_PHOTO'},
+        ].filter(Boolean);
+
+        return{...h,name:displayName,images,totalPrice:Number((Number(h.nightlyRate)*nights*n).toFixed(2)),provider:h.dataSource==='internal'?'Koolkarni Trips local catalogue':'Approved operator inventory',mapsUrl:h.latitude&&h.longitude?`https://www.google.com/maps/search/?api=1&query=${h.latitude},${h.longitude}`:null,locationAccuracy:'Approximate destination-area coordinates'};
+      });
       const filtered=applyHotelFilters([...provider.offers,...catalog,...directory],{maxNightly,minRating,propertyType,amenities,sort},nights);
       res.json({hotels:filtered.items.map(h=>({...h,bookable:Boolean(h.bookable),images:h.images||[]})),provider:{name:provider.source,configured:provider.configured,warning:provider.warning||null},filtersApplied:{maxNightlyINR:maxNightly||null,minRating:minRating||null,propertyType:propertyType||null,amenities,sort},filtersNote:filtered.unknownFiltered?'Some listings were excluded because the requested price, rating, type or amenity was not supplied.':null,catalogNotice:'Koolkarni Trips internal catalogue entries are for reservations within this application. They are not independent external hotel bookings. Room counts and rates are catalogue values; representative local images are not property-specific.'});
     } catch(error) { console.error('Local stay search failed:',error.message);res.status(500).json({hotels:[],error:'Stay search is temporarily unavailable'}); }

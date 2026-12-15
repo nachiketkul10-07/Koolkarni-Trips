@@ -24,12 +24,33 @@ async function testConcurrency() {
 
   try {
     // 1. Setup: find a scheduled trip and an available seat
-    const [trips] = await connection.query(
+    let [trips] = await connection.query(
       `SELECT t.id FROM transport_trips t
        JOIN transport_services s ON s.id = t.service_id
        WHERE t.status = 'scheduled' AND t.departure_at > NOW()
        LIMIT 1`
     );
+    if (!trips.length) {
+      const [svcs] = await connection.query(
+        `SELECT id, base_fare, seat_capacity, internal_category FROM transport_services WHERE status = 'approved' LIMIT 1`
+      );
+      if (svcs.length) {
+        const svc = svcs[0];
+        const futureDep = new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 19).replace('T', ' ');
+        const futureArr = new Date(Date.now() + 86400000 * 3 + 14400000).toISOString().slice(0, 19).replace('T', ' ');
+        const [ins] = await connection.query(
+          `INSERT INTO transport_trips(internal_key, service_id, departure_at, arrival_at, fare_class, fare, capacity, status)
+           VALUES(?, ?, ?, ?, ?, ?, ?, 'scheduled')`,
+          [`test-future:${svc.id}:${Date.now()}`, svc.id, futureDep, futureArr, svc.internal_category || 'AC Coach', svc.base_fare || 450, svc.seat_capacity || 30]
+        );
+        const cap = Number(svc.seat_capacity || 30);
+        for (let n = 1; n <= Math.min(cap, 20); n++) {
+          const code = `${String(Math.ceil(n / 4)).padStart(2, '0')}${['A','B','C','D'][(n - 1) % 4]}`;
+          await connection.query('INSERT IGNORE INTO trip_seats(trip_id, seat_number) VALUES(?, ?)', [ins.insertId, code]);
+        }
+        trips = [{ id: ins.insertId }];
+      }
+    }
     testTripId = trips[0].id;
 
     const [seats] = await connection.query(

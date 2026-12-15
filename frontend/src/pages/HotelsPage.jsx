@@ -1,9 +1,236 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Hotel, Star, MapPin, ArrowRight, Sparkles } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Hotel, Star, MapPin, ArrowRight, Sparkles, Compass } from 'lucide-react';
 import PlaceAutocomplete from '../components/PlaceAutocomplete';
 import { EmptySearchIllustration } from '../components/TravelIllustrations';
+import TravelCardShell from '../components/TravelCardShell';
+
+function HotelCard({ h, idx, cardKey, checkIn, checkOut, rooms, guests, navigate }) {
+  const [hovered, setHovered] = useState(false);
+  const [imgIdx, setImgIdx] = useState(0);
+  const [pinned, setPinned] = useState(false);
+
+  const imgs = h._gallery || (h.images && h.images.length ? h.images : [{ url: '/images/hotel1.jpeg', kind: 'PROPERTY_PHOTO', caption: h.name }]);
+  const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+
+  useEffect(() => {
+    if (reducedMotion || pinned || imgs.length < 2) return;
+    const ms = hovered ? 1650 : 4600 + (idx % 6) * 850;
+    const timer = setInterval(() => {
+      setImgIdx((v) => (v + 1) % imgs.length);
+    }, ms);
+    return () => clearInterval(timer);
+  }, [hovered, pinned, imgs.length, idx, reducedMotion]);
+
+  const activeIdx = imgIdx % imgs.length;
+  const activeImg = imgs[activeIdx] || imgs[0];
+  const imgUrl = activeImg?.url || '/images/hotel1.jpeg';
+  const isRoomPhoto = /room/i.test(String(activeImg?.kind || activeImg?.caption || imgUrl));
+  const displayName = h._uniqueName || h.name;
+
+  let amenities = [];
+  if (Array.isArray(h.amenities)) amenities = h.amenities;
+  else if (typeof h.amenities === 'string') {
+    try { amenities = JSON.parse(h.amenities); } catch {}
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, delay: Math.min(idx * 0.04, 0.25) }}
+    >
+      <TravelCardShell
+        onHoverChange={setHovered}
+        style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%' }}
+      >
+        <div>
+          <div style={{ position: 'relative', height: 210, overflow: 'hidden', background: 'var(--kt-soft-surface)' }}>
+            <AnimatePresence mode="wait">
+              <motion.img
+                key={imgUrl}
+                src={imgUrl}
+                alt={activeImg?.caption || displayName}
+                loading="lazy"
+                className="kt-img-zoom"
+                initial={{ opacity: 0.35, scale: 1.04 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0.25 }}
+                transition={{ duration: 0.45, ease: 'easeOut' }}
+                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              />
+            </AnimatePresence>
+
+            <span
+              style={{
+                position: 'absolute',
+                top: 10,
+                left: 10,
+                background: isRoomPhoto ? 'rgba(217, 119, 6, 0.92)' : 'rgba(7, 24, 32, 0.78)',
+                color: '#fff',
+                padding: '3px 9px',
+                borderRadius: 999,
+                fontSize: '0.7rem',
+                fontWeight: 700,
+              }}
+            >
+              {isRoomPhoto ? 'Room Interior' : 'Property View'}
+            </span>
+
+            {imgs.length > 1 && (
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: 10,
+                  right: 10,
+                  display: 'flex',
+                  gap: 5,
+                  background: 'rgba(7, 24, 32, 0.74)',
+                  padding: 4,
+                  borderRadius: 10,
+                }}
+              >
+                {imgs.slice(0, 4).map((im, iIdx) => (
+                  <button
+                    key={im.url + iIdx}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPinned(true);
+                      setImgIdx(iIdx);
+                    }}
+                    title={/room/i.test(String(im.kind || im.caption || im.url)) ? 'View Room Photo' : 'View Property Photo'}
+                    style={{
+                      width: 34,
+                      height: 26,
+                      padding: 0,
+                      borderRadius: 6,
+                      overflow: 'hidden',
+                      border: activeIdx === iIdx ? '2px solid #fbbf24' : '1px solid rgba(255,255,255,0.45)',
+                      cursor: 'pointer',
+                      background: '#000',
+                    }}
+                  >
+                    <img src={im.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {h.rating && (
+              <span
+                style={{
+                  position: 'absolute',
+                  bottom: 10,
+                  left: 10,
+                  background: 'rgba(7, 24, 32, 0.85)',
+                  color: '#ffd58f',
+                  padding: '4px 9px',
+                  borderRadius: 8,
+                  fontSize: '0.78rem',
+                  fontWeight: 800,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                <Star size={13} fill="#ffd58f" color="#ffd58f" /> {h.rating} ({h.reviewCount || 1})
+              </span>
+            )}
+
+            <span
+              style={{
+                position: 'absolute',
+                top: 10,
+                right: 10,
+                background: 'rgba(255,255,255,0.92)',
+                color: '#071820',
+                padding: '3px 10px',
+                borderRadius: 999,
+                fontSize: '0.74rem',
+                fontWeight: 800,
+              }}
+            >
+              {h.roomType || h.propertyType || 'Room'}
+            </span>
+          </div>
+
+          <div style={{ padding: '16px 18px 10px' }}>
+            <h3 style={{ margin: '0 0 6px', fontSize: '1.14rem', fontWeight: 800 }}>{displayName}</h3>
+            <p style={{ margin: '0 0 10px', fontSize: '0.84rem', color: 'var(--kt-muted)', display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+              <Compass size={15} className="kt-compass-hover" style={{ flex: 'none', marginTop: 2, color: 'var(--kt-ocean)' }} />
+              <span>{h.address || h.destination}</span>
+            </p>
+
+            {amenities.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 10 }}>
+                {amenities.slice(0, 5).map((a) => (
+                  <span
+                    key={a}
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: 999,
+                      background: 'var(--kt-soft-surface)',
+                      border: '1px solid var(--kt-line)',
+                    }}
+                  >
+                    {a}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div
+          style={{
+            padding: '12px 18px 18px',
+            borderTop: '1px dashed var(--kt-line)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--kt-ocean)' }}>
+              ₹{Number(h.totalPrice || h.nightlyRate || 0).toLocaleString('en-IN')}
+            </div>
+            <div style={{ fontSize: '0.74rem', color: 'var(--kt-muted)' }}>
+              ₹{Number(h.nightlyRate || 0).toLocaleString('en-IN')}/night · {h.roomsAvailable} rooms left
+            </div>
+          </div>
+
+          {h.bookable && h.roomTypeId && (
+            <button
+              type="button"
+              className="ui-btn-primary"
+              style={{ padding: '10px 16px', fontSize: '0.86rem' }}
+              onClick={() => {
+                const p = new URLSearchParams({
+                  type: 'hotel',
+                  hotelId: String(h.id),
+                  roomTypeId: String(h.roomTypeId),
+                  checkIn,
+                  checkOut,
+                  rooms: String(rooms),
+                  guests: String(guests),
+                });
+                navigate(`/checkout?${p.toString()}`);
+              }}
+            >
+              <span>Reserve</span>
+              <ArrowRight size={15} />
+            </button>
+          )}
+        </div>
+      </TravelCardShell>
+    </motion.div>
+  );
+}
 
 export default function HotelsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -24,7 +251,29 @@ export default function HotelsPage() {
   const [error, setError] = useState('');
   const [hotels, setHotels] = useState([]);
   const [searched, setSearched] = useState(false);
-  const [cardImgIdx, setCardImgIdx] = useState({});
+
+  const uniqueHotels = useMemo(() => {
+    const usedNames = new Set();
+    const usedPrimaryImgs = new Set();
+    const fallbackExts = ['/images/hotel1.jpeg', '/images/hotel10.jpeg', '/images/hotel15.jpeg', '/images/hotel20.jpeg', '/images/hotel26.jpeg', '/images/hotel30.jpeg', '/images/hotel38.jpeg', '/images/hotel70.jpeg', '/images/hotel78.jpeg', '/images/hotel5.jpeg', '/images/hotel12.jpeg', '/images/hotel18.jpeg'];
+    return hotels.map((h, idx) => {
+      let name = String(h.name || `Stay #${h.id}`).trim();
+      if (usedNames.has(name.toLowerCase())) name = `${name} · ${h.roomType || 'Suite'}`;
+      if (usedNames.has(name.toLowerCase())) name = `${name} #${h.roomTypeId || idx + 1}`;
+      usedNames.add(name.toLowerCase());
+
+      const rawImgs = (h.images && h.images.length) ? [...h.images] : [{ url: fallbackExts[idx % fallbackExts.length], kind: 'PROPERTY_PHOTO', caption: name }];
+      let primary = rawImgs[0];
+      if (usedPrimaryImgs.has(primary?.url)) {
+        const alt = rawImgs.find((im) => im?.url && !usedPrimaryImgs.has(im.url))
+          || { url: fallbackExts.find((u) => !usedPrimaryImgs.has(u)) || `/images/hotel${(idx % 100) + 1}.jpeg`, kind: 'PROPERTY_PHOTO', caption: name };
+        primary = alt;
+      }
+      usedPrimaryImgs.add(primary.url);
+      const gallery = [primary, ...rawImgs.filter((im) => im?.url && im.url !== primary.url)];
+      return { ...h, _uniqueName: name, _gallery: gallery };
+    });
+  }, [hotels]);
 
   const fetchHotels = async (paramsObj) => {
     setLoading(true);
@@ -179,195 +428,22 @@ export default function HotelsPage() {
         </div>
       )}
 
-      {!loading && !error && hotels.length > 0 && (
+      {!loading && !error && uniqueHotels.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 20 }}>
-          {hotels.map((h, idx) => {
+          {uniqueHotels.map((h, idx) => {
             const cardKey = `${h.id}-${h.roomTypeId || idx}`;
-            const imgs = (h.images && h.images.length) ? h.images : [{ url: '/images/hotel1.jpeg', kind: 'PROPERTY_PHOTO', caption: h.name }];
-            const activeIdx = Math.min(cardImgIdx[cardKey] || 0, imgs.length - 1);
-            const activeImg = imgs[activeIdx] || imgs[0];
-            const imgUrl = activeImg?.url || '/images/hotel1.jpeg';
-            const isRoomPhoto = /room/i.test(String(activeImg?.kind || activeImg?.caption || ''));
-            let amenities = [];
-            if (Array.isArray(h.amenities)) amenities = h.amenities;
-            else if (typeof h.amenities === 'string') {
-              try { amenities = JSON.parse(h.amenities); } catch {}
-            }
-
             return (
-              <motion.article
+              <HotelCard
                 key={cardKey}
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, delay: Math.min(idx * 0.04, 0.25) }}
-                className="ui-card ui-card-interactive"
-                style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
-              >
-                <div>
-                  <div style={{ position: 'relative', height: 205 }}>
-                    <img src={imgUrl} alt={activeImg?.caption || h.name} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    <span
-                      style={{
-                        position: 'absolute',
-                        top: 10,
-                        left: 10,
-                        background: isRoomPhoto ? 'rgba(217, 119, 6, 0.92)' : 'rgba(7, 24, 32, 0.78)',
-                        color: '#fff',
-                        padding: '3px 9px',
-                        borderRadius: 999,
-                        fontSize: '0.7rem',
-                        fontWeight: 700,
-                      }}
-                    >
-                      {isRoomPhoto ? 'Room Interior' : 'Property View'}
-                    </span>
-                    {imgs.length > 1 && (
-                      <div
-                        style={{
-                          position: 'absolute',
-                          bottom: 10,
-                          right: 10,
-                          display: 'flex',
-                          gap: 5,
-                          background: 'rgba(7, 24, 32, 0.72)',
-                          padding: 4,
-                          borderRadius: 10,
-                        }}
-                      >
-                        {imgs.slice(0, 4).map((im, iIdx) => (
-                          <button
-                            key={im.url + iIdx}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setCardImgIdx((prev) => ({ ...prev, [cardKey]: iIdx }));
-                            }}
-                            title={/room/i.test(String(im.kind || im.caption || '')) ? 'View Room Photo' : 'View Property Photo'}
-                            style={{
-                              width: 34,
-                              height: 26,
-                              padding: 0,
-                              borderRadius: 6,
-                              overflow: 'hidden',
-                              border: activeIdx === iIdx ? '2px solid #fbbf24' : '1px solid rgba(255,255,255,0.45)',
-                              cursor: 'pointer',
-                              background: '#000',
-                            }}
-                          >
-                            <img src={im.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {h.rating && (
-                      <span
-                        style={{
-                          position: 'absolute',
-                          bottom: 10,
-                          left: 10,
-                          background: 'rgba(7, 24, 32, 0.85)',
-                          color: '#ffd58f',
-                          padding: '4px 9px',
-                          borderRadius: 8,
-                          fontSize: '0.78rem',
-                          fontWeight: 800,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                        }}
-                      >
-                        <Star size={13} fill="#ffd58f" color="#ffd58f" /> {h.rating} ({h.reviewCount || 1})
-                      </span>
-                    )}
-                    <span
-                      style={{
-                        position: 'absolute',
-                        top: 10,
-                        right: 10,
-                        background: 'rgba(255,255,255,0.92)',
-                        color: '#071820',
-                        padding: '3px 10px',
-                        borderRadius: 999,
-                        fontSize: '0.74rem',
-                        fontWeight: 800,
-                      }}
-                    >
-                      {h.roomType || h.propertyType || 'Room'}
-                    </span>
-                  </div>
-
-                  <div style={{ padding: '16px 18px 10px' }}>
-                    <h3 style={{ margin: '0 0 6px', fontSize: '1.14rem', fontWeight: 800 }}>{h.name}</h3>
-                    <p style={{ margin: '0 0 10px', fontSize: '0.84rem', color: 'var(--kt-muted)', display: 'flex', gap: 5, alignItems: 'flex-start' }}>
-                      <MapPin size={14} style={{ flex: 'none', marginTop: 2 }} />
-                      <span>{h.address || h.destination}</span>
-                    </p>
-
-                    {amenities.length > 0 && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 10 }}>
-                        {amenities.slice(0, 5).map((a) => (
-                          <span
-                            key={a}
-                            style={{
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              padding: '2px 8px',
-                              borderRadius: 999,
-                              background: 'var(--kt-soft-surface)',
-                              border: '1px solid var(--kt-line)',
-                            }}
-                          >
-                            {a}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    padding: '12px 18px 18px',
-                    borderTop: '1px dashed var(--kt-line)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 12,
-                  }}
-                >
-                  <div>
-                    <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--kt-ocean)' }}>
-                      ₹{Number(h.totalPrice || h.nightlyRate || 0).toLocaleString('en-IN')}
-                    </div>
-                    <div style={{ fontSize: '0.74rem', color: 'var(--kt-muted)' }}>
-                      ₹{Number(h.nightlyRate || 0).toLocaleString('en-IN')}/night · {h.roomsAvailable} rooms left
-                    </div>
-                  </div>
-
-                  {h.bookable && h.roomTypeId && (
-                    <button
-                      type="button"
-                      className="ui-btn-primary"
-                      style={{ padding: '10px 16px', fontSize: '0.86rem' }}
-                      onClick={() => {
-                        const p = new URLSearchParams({
-                          type: 'hotel',
-                          hotelId: String(h.id),
-                          roomTypeId: String(h.roomTypeId),
-                          checkIn,
-                          checkOut,
-                          rooms: String(rooms),
-                          guests: String(guests),
-                        });
-                        navigate(`/checkout?${p.toString()}`);
-                      }}
-                    >
-                      <span>Reserve</span>
-                      <ArrowRight size={15} />
-                    </button>
-                  )}
-                </div>
-              </motion.article>
+                h={h}
+                idx={idx}
+                cardKey={cardKey}
+                checkIn={checkIn}
+                checkOut={checkOut}
+                rooms={rooms}
+                guests={guests}
+                navigate={navigate}
+              />
             );
           })}
         </div>

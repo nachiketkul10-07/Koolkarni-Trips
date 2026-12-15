@@ -1,27 +1,170 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Bus, Train, Plane, Hotel, ArrowRight, ShieldCheck, Zap, Sparkles, MapPin, Star } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Bus, Train, Plane, Hotel, ArrowRight, ShieldCheck, Zap, Sparkles, MapPin, Star, Compass } from 'lucide-react';
 import OpeningSplash from '../components/OpeningSplash';
 import PlaceAutocomplete from '../components/PlaceAutocomplete';
 import { WaveDivider, CurveDivider } from '../components/ShapeDividers';
 import { SecurityShieldIllustration } from '../components/TravelIllustrations';
+import TravelCardShell from '../components/TravelCardShell';
+
+const HERO_SCENES = [
+  { img: '/images/hero-mountains.jpeg', region: 'Spiti & Himachal Himalayas', title: 'All-India Mountain & Coastal Routes' },
+  { img: '/images/hotel38.jpeg', region: 'Udaipur · Lake Pichola', title: 'Royal Heritage Palace Stays' },
+  { img: '/images/train_in2.jpeg', region: 'Vande Bharat · Executive Chair Car', title: 'High-Speed Rail Corridors' },
+  { img: '/images/flight_in1.jpeg', region: 'SkyVista · Business & Economy', title: 'Seamless Domestic Air Links' },
+];
 
 const DESTINATIONS = [
-  { name: 'Goa, Goa, India', title: 'Goa', tag: 'Beaches & Resorts', img: '/images/hotel10.jpeg', price: 'From ₹450' },
-  { name: 'Mumbai, Maharashtra, India', title: 'Mumbai', tag: 'City of Dreams', img: '/images/hotel1.jpeg', price: 'From ₹380' },
-  { name: 'Udaipur, Rajasthan, India', title: 'Udaipur', tag: 'Palaces & Lakes', img: '/images/hotel38.jpeg', price: 'From ₹890' },
-  { name: 'Bengaluru, Karnataka, India', title: 'Bengaluru', tag: 'Garden & Tech Hub', img: '/images/hotel70.jpeg', price: 'From ₹520' },
-  { name: 'Kochi, Kerala, India', title: 'Kochi', tag: 'Backwaters & Spice', img: '/images/hotel30.jpeg', price: 'From ₹610' },
-  { name: 'Jaipur, Rajasthan, India', title: 'Jaipur', tag: 'Pink City Heritage', img: '/images/hotel78.jpeg', price: 'From ₹490' },
+  { name: 'Goa, Goa, India', title: 'Goa', tag: 'Beaches & Resorts', imgs: ['/images/hotel10.jpeg', '/images/room4.jpeg', '/images/hotel12.jpeg'], price: 'From ₹450' },
+  { name: 'Mumbai, Maharashtra, India', title: 'Mumbai', tag: 'City of Dreams', imgs: ['/images/hotel1.jpeg', '/images/room8.jpeg', '/images/hotel2.jpeg'], price: 'From ₹380' },
+  { name: 'Udaipur, Rajasthan, India', title: 'Udaipur', tag: 'Palaces & Lakes', imgs: ['/images/hotel38.jpeg', '/images/room12.jpeg', '/images/hotel40.jpeg'], price: 'From ₹890' },
+  { name: 'Bengaluru, Karnataka, India', title: 'Bengaluru', tag: 'Garden & Tech Hub', imgs: ['/images/hotel70.jpeg', '/images/room15.jpeg', '/images/hotel71.jpeg'], price: 'From ₹520' },
+  { name: 'Kochi, Kerala, India', title: 'Kochi', tag: 'Backwaters & Spice', imgs: ['/images/hotel30.jpeg', '/images/room19.jpeg', '/images/hotel31.jpeg'], price: 'From ₹610' },
+  { name: 'Jaipur, Rajasthan, India', title: 'Jaipur', tag: 'Pink City Heritage', imgs: ['/images/hotel78.jpeg', '/images/room22.jpeg', '/images/hotel79.jpeg'], price: 'From ₹490' },
 ];
 
 const FLEET_GALLERY = [
-  { title: 'Volvo 9600 Multi-Axle', sub: 'Night Mountain & Highway Express', img: '/images/bus1.jpeg', tag: 'Exterior' },
-  { title: 'Diamond-Stitched Leather Cabin', sub: 'Ergonomic Pushback & AC Vents', img: '/images/bus6.jpeg', tag: 'Inside View' },
-  { title: 'Marcopolo Double-Decker', sub: 'Panoramic Upper Deck Views', img: '/images/bus2.jpeg', tag: 'Exterior' },
-  { title: 'Executive Plush Cabin', sub: 'Padded Headrests & Reading Lamps', img: '/images/bus12.jpeg', tag: 'Inside View' },
+  { title: 'Volvo 9600 Multi-Axle', sub: 'Night Mountain & Highway Express', imgs: ['/images/bus1.jpeg', '/images/bus6.jpeg'], tag: 'Coach · Hover to Tour', mode: 'bus' },
+  { title: 'Marcopolo Panoramic Decker', sub: 'Diamond-Stitched Recliner Cabin', imgs: ['/images/bus2.jpeg', '/images/bus12.jpeg'], tag: 'Coach · Hover to Tour', mode: 'bus' },
+  { title: 'Vande Bharat Executive Rail', sub: 'Wide Panorama Windows & Pantry', imgs: ['/images/train2.jpeg', '/images/train_in2.jpeg'], tag: 'Rail · Hover to Tour', mode: 'train' },
+  { title: 'SkyVista Airbus Wing', sub: 'Priority Cabin & In-Flight Service', imgs: ['/images/flight3.jpeg', '/images/flight_in3.jpeg'], tag: 'Air · Hover to Tour', mode: 'flight' },
 ];
+
+function DestinationCard({ d, i, onOpen }) {
+  const [hovered, setHovered] = useState(false);
+  const [imgIdx, setImgIdx] = useState(0);
+
+  useEffect(() => {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if (reduced) return;
+    const ms = hovered ? 1400 : 5200 + i * 700;
+    const timer = setInterval(() => setImgIdx((c) => (c + 1) % d.imgs.length), ms);
+    return () => clearInterval(timer);
+  }, [hovered, d.imgs.length, i]);
+
+  const activeImg = d.imgs[imgIdx % d.imgs.length];
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.4, delay: i * 0.05 }}
+    >
+      <TravelCardShell onClick={onOpen} onHoverChange={setHovered} style={{ overflow: 'hidden', cursor: 'pointer' }}>
+        <div style={{ position: 'relative', height: 195, overflow: 'hidden' }}>
+          <AnimatePresence mode="wait">
+            <motion.img
+              key={activeImg}
+              src={activeImg}
+              alt={d.title}
+              loading="lazy"
+              className="kt-img-zoom"
+              initial={{ opacity: 0.4, scale: 1.05 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0.3 }}
+              transition={{ duration: 0.45 }}
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
+          </AnimatePresence>
+          <span
+            style={{
+              position: 'absolute',
+              top: 12,
+              right: 12,
+              background: 'rgba(7, 24, 32, 0.82)',
+              color: '#ffd58f',
+              padding: '4px 10px',
+              borderRadius: 999,
+              fontSize: '0.76rem',
+              fontWeight: 800,
+            }}
+          >
+            {d.price}
+          </span>
+        </div>
+        <div style={{ padding: '16px 18px' }}>
+          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--kt-ocean)', textTransform: 'uppercase' }}>
+            {d.tag}
+          </div>
+          <h3 style={{ margin: '4px 0 8px', fontSize: '1.22rem', fontWeight: 800 }}>{d.title}</h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.84rem', color: 'var(--kt-muted)' }}>
+            <Compass size={15} className="kt-compass-hover" color="var(--kt-sunset-deep)" />
+            <div className="kt-route-track" style={{ maxWidth: 110 }}>
+              <div className="kt-route-line" />
+              <span className="kt-route-vehicle"><Plane size={11} /></span>
+            </div>
+            <span>Stays &amp; Departures</span>
+          </div>
+        </div>
+      </TravelCardShell>
+    </motion.div>
+  );
+}
+
+function FleetCard({ item, idx }) {
+  const [hovered, setHovered] = useState(false);
+  const [imgIdx, setImgIdx] = useState(0);
+
+  useEffect(() => {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if (reduced) return;
+    const ms = hovered ? 1200 : 4800 + idx * 650;
+    const timer = setInterval(() => setImgIdx((c) => (c + 1) % item.imgs.length), ms);
+    return () => clearInterval(timer);
+  }, [hovered, item.imgs.length, idx]);
+
+  const activeImg = item.imgs[imgIdx % item.imgs.length];
+  const isInside = imgIdx % item.imgs.length === 1;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      transition={{ delay: idx * 0.06 }}
+    >
+      <TravelCardShell onHoverChange={setHovered} style={{ overflow: 'hidden' }}>
+        <div style={{ position: 'relative', height: 185, overflow: 'hidden' }}>
+          <AnimatePresence mode="wait">
+            <motion.img
+              key={activeImg}
+              src={activeImg}
+              alt={item.title}
+              loading="lazy"
+              className="kt-img-zoom"
+              initial={{ opacity: 0.4, scale: 1.05 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0.3 }}
+              transition={{ duration: 0.4 }}
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
+          </AnimatePresence>
+          <span
+            style={{
+              position: 'absolute',
+              bottom: 10,
+              left: 10,
+              background: isInside ? '#10b981' : '#f8b048',
+              color: '#071820',
+              padding: '3px 10px',
+              borderRadius: 8,
+              fontSize: '0.74rem',
+              fontWeight: 800,
+            }}
+          >
+            {isInside ? 'Cabin Interior' : 'Exterior Fleet'}
+          </span>
+        </div>
+        <div style={{ padding: '14px 16px' }}>
+          <h3 style={{ margin: '0 0 4px', fontSize: '1.05rem', fontWeight: 800 }}>{item.title}</h3>
+          <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--kt-muted)' }}>{item.sub}</p>
+        </div>
+      </TravelCardShell>
+    </motion.div>
+  );
+}
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -34,6 +177,16 @@ export default function HomePage() {
   const [date, setDate] = useState(defaultDate);
   const [checkOut, setCheckOut] = useState(defaultOut);
   const [guests, setGuests] = useState(2);
+  const [heroIdx, setHeroIdx] = useState(0);
+
+  useEffect(() => {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if (reduced) return;
+    const t = setInterval(() => setHeroIdx((v) => (v + 1) % HERO_SCENES.length), 4200);
+    return () => clearInterval(t);
+  }, []);
+
+  const heroScene = HERO_SCENES[heroIdx % HERO_SCENES.length];
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -120,11 +273,18 @@ export default function HomePage() {
                   border: '1px solid rgba(255, 255, 255, 0.16)',
                 }}
               >
-                <img
-                  src="/images/hero-mountains.jpeg"
-                  alt="Himalayan Mountains & Valley in India"
-                  style={{ width: '100%', height: 295, objectFit: 'cover', display: 'block' }}
-                />
+                <AnimatePresence mode="wait">
+                  <motion.img
+                    key={heroScene.img}
+                    src={heroScene.img}
+                    alt={heroScene.title}
+                    initial={{ opacity: 0.35, scale: 1.06 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0.3 }}
+                    transition={{ duration: 0.65, ease: 'easeOut' }}
+                    style={{ width: '100%', height: 295, objectFit: 'cover', display: 'block' }}
+                  />
+                </AnimatePresence>
                 <div
                   style={{
                     position: 'absolute',
@@ -135,10 +295,10 @@ export default function HomePage() {
                 <div style={{ position: 'absolute', bottom: 16, left: 18, right: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12 }}>
                   <div>
                     <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#f8b048', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                      Spiti & Himachal Himalayas
+                      {heroScene.region}
                     </span>
                     <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#ffffff' }}>
-                      All-India Mountain & Coastal Routes
+                      {heroScene.title}
                     </div>
                   </div>
                   <span style={{ background: 'rgba(16,185,129,0.92)', color: '#fff', padding: '4px 10px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 800 }}>
@@ -314,49 +474,12 @@ export default function HomePage() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 20 }}>
           {DESTINATIONS.map((d, i) => (
-            <motion.article
+            <DestinationCard
               key={d.title}
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.4, delay: i * 0.05 }}
-              onClick={() => navigate(`/hotels?destination=${encodeURIComponent(d.name)}&checkIn=${defaultDate}&checkOut=${defaultOut}&guests=2&rooms=1`)}
-              className="ui-card ui-card-interactive"
-              style={{ overflow: 'hidden', cursor: 'pointer' }}
-            >
-              <div style={{ position: 'relative', height: 190, overflow: 'hidden' }}>
-                <img
-                  src={d.img}
-                  alt={d.title}
-                  loading="lazy"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.4s ease' }}
-                />
-                <span
-                  style={{
-                    position: 'absolute',
-                    top: 12,
-                    right: 12,
-                    background: 'rgba(7, 24, 32, 0.82)',
-                    color: '#ffd58f',
-                    padding: '4px 10px',
-                    borderRadius: 999,
-                    fontSize: '0.76rem',
-                    fontWeight: 800,
-                  }}
-                >
-                  {d.price}
-                </span>
-              </div>
-              <div style={{ padding: '16px 18px' }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--kt-ocean)', textTransform: 'uppercase' }}>
-                  {d.tag}
-                </div>
-                <h3 style={{ margin: '4px 0 6px', fontSize: '1.22rem', fontWeight: 800 }}>{d.title}</h3>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.85rem', color: 'var(--kt-muted)' }}>
-                  <MapPin size={14} /> Direct buses, trains, flights & stays available
-                </div>
-              </div>
-            </motion.article>
+              d={d}
+              i={i}
+              onOpen={() => navigate(`/hotels?destination=${encodeURIComponent(d.name)}&checkIn=${defaultDate}&checkOut=${defaultOut}&guests=2&rooms=1`)}
+            />
           ))}
         </div>
       </section>
@@ -377,38 +500,7 @@ export default function HomePage() {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(255px, 1fr))', gap: 18 }}>
             {FLEET_GALLERY.map((item, idx) => (
-              <motion.div
-                key={item.title}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: idx * 0.06 }}
-                className="ui-card ui-card-interactive"
-                style={{ overflow: 'hidden' }}
-              >
-                <div style={{ position: 'relative', height: 175 }}>
-                  <img src={item.img} alt={item.title} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  <span
-                    style={{
-                      position: 'absolute',
-                      bottom: 10,
-                      left: 10,
-                      background: item.tag === 'Inside View' ? '#10b981' : '#f8b048',
-                      color: '#071820',
-                      padding: '3px 10px',
-                      borderRadius: 8,
-                      fontSize: '0.75rem',
-                      fontWeight: 800,
-                    }}
-                  >
-                    {item.tag}
-                  </span>
-                </div>
-                <div style={{ padding: '14px 16px' }}>
-                  <h3 style={{ margin: '0 0 4px', fontSize: '1.05rem', fontWeight: 800 }}>{item.title}</h3>
-                  <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--kt-muted)' }}>{item.sub}</p>
-                </div>
-              </motion.div>
+              <FleetCard key={item.title} item={item} idx={idx} />
             ))}
           </div>
 

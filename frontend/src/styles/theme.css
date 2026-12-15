@@ -190,6 +190,80 @@ html[data-theme='dark'] .pattern-grid {
   border-color: rgba(248, 176, 72, 0.5);
 }
 
+/* Travel Card 3D Hover & Route Glide Animations */
+.kt-travel-card {
+  transform-style: preserve-3d;
+  will-change: transform, box-shadow;
+}
+
+.kt-travel-card.is-hovered {
+  box-shadow: 0 22px 48px rgba(7, 24, 32, 0.16), 0 0 0 1px rgba(248, 176, 72, 0.48);
+  border-color: rgba(248, 176, 72, 0.65);
+}
+
+.kt-travel-card .kt-img-zoom {
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kt-travel-card.is-hovered .kt-img-zoom {
+  transform: scale(1.06);
+}
+
+@keyframes routeGlide {
+  0% { left: 6%; opacity: 0.7; }
+  50% { left: 78%; opacity: 1; }
+  100% { left: 6%; opacity: 0.7; }
+}
+
+.kt-route-track {
+  position: relative;
+  flex: 1;
+  height: 18px;
+  min-width: 72px;
+  display: flex;
+  align-items: center;
+}
+
+.kt-route-line {
+  width: 100%;
+  height: 2px;
+  background: repeating-linear-gradient(
+    to right,
+    rgba(24, 96, 112, 0.35) 0 6px,
+    transparent 6px 11px
+  );
+  border-radius: 99px;
+}
+
+.kt-route-vehicle {
+  position: absolute;
+  left: 44%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--kt-sunset-deep);
+  background: var(--kt-surface);
+  padding: 2px 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(248, 176, 72, 0.45);
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.25);
+  transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.3s ease;
+}
+
+.kt-travel-card.is-hovered .kt-route-vehicle {
+  animation: routeGlide 2.2s ease-in-out infinite;
+  color: #f59e0b;
+}
+
+@keyframes compassSpin {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.1); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+.kt-travel-card.is-hovered .kt-compass-hover {
+  animation: compassSpin 3.2s linear infinite;
+}
+
 .ui-glass {
   background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(16px);

@@ -1,16 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Bus, Train, Plane, Star, Clock, Users, Eye, ArrowRight, Sparkles } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Bus, Train, Plane, Star, Clock, Users, Eye, ArrowRight, Sparkles, Navigation } from 'lucide-react';
 import PlaceAutocomplete from '../components/PlaceAutocomplete';
 import { EmptySearchIllustration } from '../components/TravelIllustrations';
 import VisualSeatMap from '../components/VisualSeatMap';
+import TravelCardShell from '../components/TravelCardShell';
 
 const BUS_EXTERIORS = [
   '/images/bus1.jpeg', '/images/bus2.jpeg', '/images/bus3.jpeg', '/images/bus5.jpeg',
   '/images/bus8.jpeg', '/images/bus11.jpeg', '/images/bus13.jpeg', '/images/bus15.jpeg',
   '/images/bus17.jpeg', '/images/bus18.jpeg', '/images/bus19.jpeg', '/images/bus20.jpeg',
-  '/images/bus21.jpeg', '/images/bus22.jpeg',
+  '/images/bus21.jpeg', '/images/bus22.jpeg', '/images/bus4.jpeg', '/images/bus6.jpeg',
+  '/images/bus7.jpeg', '/images/bus9.jpeg', '/images/bus10.jpeg', '/images/bus12.jpeg',
+  '/images/bus14.jpeg', '/images/bus16.jpeg',
 ];
 
 const BUS_INTERIORS = [
@@ -22,7 +25,7 @@ const TRAIN_EXTERIORS = [
   '/images/train1.jpeg', '/images/train2.jpeg', '/images/train3.jpeg', '/images/train4.jpeg',
   '/images/train5.jpeg', '/images/train6.jpeg', '/images/train7.jpeg', '/images/train8.jpeg',
   '/images/train9.jpeg', '/images/train10.jpeg', '/images/train11.jpeg', '/images/train12.jpeg',
-  '/images/train.webp',
+  '/images/train.webp', '/images/train.jpeg', '/images/train.jpg', '/images/train.png',
 ];
 
 const TRAIN_INTERIORS = [
@@ -45,6 +48,9 @@ const FLIGHT_INTERIORS = [
 function TripCard({ trip, index }) {
   const navigate = useNavigate();
   const [showInside, setShowInside] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [cycleIdx, setCycleIdx] = useState(0);
+  const [manualPinned, setManualPinned] = useState(false);
   const [seats, setSeats] = useState([]);
   const [seatMapOpen, setSeatMapOpen] = useState(false);
   const [selectedSeats, setSelectedSeats] = useState([]);
@@ -65,12 +71,22 @@ function TripCard({ trip, index }) {
     return () => { mounted = false; };
   }, [trip.id, trip.bookable, trip.dataSource]);
 
-  const seed = Math.abs(Number(trip.id) || 0) + index;
-  const extPool = trip.mode === 'train' ? TRAIN_EXTERIORS : trip.mode === 'flight' ? FLIGHT_EXTERIORS : BUS_EXTERIORS;
-  const intPool = trip.mode === 'train' ? TRAIN_INTERIORS : trip.mode === 'flight' ? FLIGHT_INTERIORS : BUS_INTERIORS;
-  const extImg = extPool[seed % extPool.length];
-  const intImg = intPool[seed % intPool.length];
-  const imgSrc = showInside ? intImg : extImg;
+  const gallery = trip._gallery || [BUS_EXTERIORS[0], BUS_INTERIORS[0]];
+  const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+
+  useEffect(() => {
+    if (reducedMotion || manualPinned || showInside || gallery.length < 2) return;
+    const ms = hovered ? 1600 : 4400 + (index % 5) * 900;
+    const id = setInterval(() => {
+      setCycleIdx((c) => (c + 1) % gallery.length);
+    }, ms);
+    return () => clearInterval(id);
+  }, [hovered, manualPinned, showInside, gallery.length, index, reducedMotion]);
+
+  const insideUrl = trip._insideImg || gallery[1] || gallery[0];
+  const imgSrc = showInside ? insideUrl : gallery[cycleIdx % gallery.length];
+  const isInsideNow = showInside || imgSrc === insideUrl || /_in\d/.test(imgSrc);
+  const displayName = trip._uniqueName || trip.service_name;
 
   const ratingScore = (4.5 + ((Math.abs(Number(trip.id) * 7) % 5) * 0.1)).toFixed(1);
   const ratingCount = 420 + (Math.abs(Number(trip.id) * 31) % 1200);
@@ -105,210 +121,276 @@ function TripCard({ trip, index }) {
     navigate(`/checkout?${p.toString()}`);
   };
 
+  const ModeIcon = trip.mode === 'flight' ? Plane : trip.mode === 'train' ? Train : Bus;
+
   return (
-    <motion.article
+    <motion.div
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: Math.min(index * 0.04, 0.25) }}
-      className="ui-card ui-card-interactive"
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'minmax(220px, 270px) minmax(0, 1fr)',
-        gap: 20,
-        padding: 18,
-        marginBottom: 16,
-      }}
     >
-      {/* Image & Interior/Exterior Switcher */}
-      <div style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', minHeight: 185, background: 'var(--kt-soft-surface)' }}>
-        <img
-          src={imgSrc}
-          alt={trip.service_name}
-          loading="lazy"
-          style={{ width: '100%', height: '100%', maxHeight: 220, objectFit: 'cover', display: 'block' }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 10,
-            left: 10,
-            background: 'rgba(7, 24, 32, 0.86)',
-            color: '#ffd58f',
-            padding: '4px 9px',
-            borderRadius: 8,
-            fontSize: '0.78rem',
-            fontWeight: 800,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-          }}
-        >
-          <Star size={13} fill="#ffd58f" color="#ffd58f" />
-          <span>{ratingScore}</span>
-          <span style={{ color: '#e2e8f0', fontWeight: 500 }}>({ratingCount})</span>
-        </div>
+      <TravelCardShell
+        onHoverChange={setHovered}
+        className="kt-trip-card"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(220px, 275px) minmax(0, 1fr)',
+          gap: 20,
+          padding: 18,
+          marginBottom: 16,
+        }}
+      >
+        {/* Dynamic Image & Interior/Exterior Switcher */}
+        <div style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', minHeight: 195, maxHeight: 228, background: 'var(--kt-soft-surface)' }}>
+          <AnimatePresence mode="wait">
+            <motion.img
+              key={imgSrc}
+              src={imgSrc}
+              alt={displayName}
+              loading="lazy"
+              className="kt-img-zoom"
+              initial={{ opacity: 0.35, scale: 1.04 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0.25 }}
+              transition={{ duration: 0.45, ease: 'easeOut' }}
+              style={{ width: '100%', height: '100%', minHeight: 195, maxHeight: 228, objectFit: 'cover', display: 'block' }}
+            />
+          </AnimatePresence>
 
-        <button
-          type="button"
-          onClick={() => setShowInside((v) => !v)}
-          style={{
-            position: 'absolute',
-            top: 10,
-            right: 10,
-            background: showInside ? '#10b981' : 'rgba(255,255,255,0.92)',
-            color: showInside ? '#ffffff' : '#071820',
-            border: 0,
-            padding: '5px 10px',
-            borderRadius: 8,
-            fontSize: '0.74rem',
-            fontWeight: 800,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 5,
-            boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
-          }}
-        >
-          <Eye size={13} />
-          <span>{showInside ? 'Inside View ✓' : 'See Inside'}</span>
-        </button>
-      </div>
+          <span
+            style={{
+              position: 'absolute',
+              top: 10,
+              left: 10,
+              background: isInsideNow ? 'rgba(16, 185, 129, 0.92)' : 'rgba(7, 24, 32, 0.78)',
+              color: '#fff',
+              padding: '3px 9px',
+              borderRadius: 999,
+              fontSize: '0.68rem',
+              fontWeight: 700,
+              letterSpacing: '0.03em',
+            }}
+          >
+            {isInsideNow ? 'Cabin Interior' : 'Exterior Fleet'}
+          </span>
 
-      {/* Content */}
-      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
-            <div>
-              <span className="kt-pill" style={{ fontSize: '0.7rem', padding: '4px 10px' }}>
-                {trip.internal_category || trip.fare_class || trip.mode.toUpperCase()}
-              </span>
-              <h3 style={{ margin: '8px 0 4px', fontSize: '1.18rem', fontWeight: 800 }}>{trip.service_name}</h3>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--kt-ocean)' }}>
-                ₹{Number(trip.fare || 0).toLocaleString('en-IN')}
-              </div>
-              <div style={{ fontSize: '0.76rem', color: 'var(--kt-muted)', fontWeight: 600 }}>
-                {trip.seats_available} seats available
-              </div>
-            </div>
+          <div
+            style={{
+              position: 'absolute',
+              bottom: 10,
+              left: 10,
+              background: 'rgba(7, 24, 32, 0.86)',
+              color: '#ffd58f',
+              padding: '4px 9px',
+              borderRadius: 8,
+              fontSize: '0.78rem',
+              fontWeight: 800,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            <Star size={13} fill="#ffd58f" color="#ffd58f" />
+            <span>{ratingScore}</span>
+            <span style={{ color: '#e2e8f0', fontWeight: 500 }}>({ratingCount})</span>
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: '0.88rem', color: 'var(--kt-muted)', marginTop: 6 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <Clock size={14} /> {depTime} → {arrTime} {durationHrs ? `(${durationHrs} hrs)` : ''}
-            </span>
-            {trip.originAirportCode && trip.destinationAirportCode && (
-              <span style={{ fontWeight: 700, color: 'var(--kt-ink)' }}>
-                {trip.originAirportCode} → {trip.destinationAirportCode}
-              </span>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowInside((v) => !v)}
+            style={{
+              position: 'absolute',
+              top: 10,
+              right: 10,
+              background: showInside ? '#10b981' : 'rgba(255,255,255,0.92)',
+              color: showInside ? '#ffffff' : '#071820',
+              border: 0,
+              padding: '5px 10px',
+              borderRadius: 8,
+              fontSize: '0.74rem',
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+            }}
+          >
+            <Eye size={13} />
+            <span>{showInside ? 'Inside View ✓' : 'See Inside'}</span>
+          </button>
 
-          {amenities.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-              {amenities.map((a) => (
-                <span
-                  key={a}
+          {gallery.length > 1 && (
+            <div style={{ position: 'absolute', bottom: 11, right: 10, display: 'flex', gap: 5, background: 'rgba(7,24,32,0.72)', padding: '4px 7px', borderRadius: 999 }}>
+              {gallery.map((gUrl, gi) => (
+                <button
+                  key={gUrl + gi}
+                  type="button"
+                  aria-label={`View photo ${gi + 1}`}
+                  onClick={() => { setShowInside(false); setManualPinned(true); setCycleIdx(gi); }}
                   style={{
-                    fontSize: '0.74rem',
-                    fontWeight: 700,
-                    padding: '3px 9px',
+                    width: !showInside && (cycleIdx % gallery.length) === gi ? 14 : 6,
+                    height: 6,
                     borderRadius: 999,
-                    background: 'var(--kt-soft-surface)',
-                    border: '1px solid var(--kt-line)',
+                    border: 0,
+                    padding: 0,
+                    cursor: 'pointer',
+                    background: !showInside && (cycleIdx % gallery.length) === gi ? '#fbbf24' : 'rgba(255,255,255,0.5)',
+                    transition: 'width 0.2s ease, background 0.2s ease',
                   }}
-                >
-                  {a}
-                </span>
+                />
               ))}
             </div>
           )}
         </div>
 
-        {/* Booking Controls */}
-        {trip.bookable && ['operator', 'internal'].includes(trip.dataSource) && (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
-              gap: 10,
-              paddingTop: 12,
-              borderTop: '1px dashed var(--kt-line)',
-              alignItems: 'center',
-            }}
-          >
-            <select
-              className="ui-select"
-              value={passengerCount}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                setPassengerCount(n);
-                setSelectedSeats((prev) => prev.slice(0, n));
-              }}
-              aria-label="Passenger count"
-            >
-              {[1, 2, 3, 4, 5].filter((n) => n <= (trip.seats_available || 5)).map((n) => (
-                <option key={n} value={n}>{n} Passenger{n > 1 ? 's' : ''}</option>
-              ))}
-            </select>
-
-            <div>
-              <input
-                type="text"
-                className="ui-input"
-                placeholder="Lead passenger name"
-                value={passengerName}
-                onChange={(e) => { setPassengerName(e.target.value); setNameError(''); }}
-              />
-              {nameError && <small style={{ color: 'var(--kt-danger)', fontWeight: 700 }}>{nameError}</small>}
+        {/* Content */}
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+              <div>
+                <span className="kt-pill" style={{ fontSize: '0.7rem', padding: '4px 10px' }}>
+                  {trip.internal_category || trip.fare_class || trip.mode.toUpperCase()}
+                </span>
+                <h3 style={{ margin: '8px 0 4px', fontSize: '1.16rem', fontWeight: 800 }}>{displayName}</h3>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--kt-ocean)' }}>
+                  ₹{Number(trip.fare || 0).toLocaleString('en-IN')}
+                </div>
+                <div style={{ fontSize: '0.76rem', color: 'var(--kt-muted)', fontWeight: 600 }}>
+                  {trip.seats_available} seats available
+                </div>
+              </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setSeatMapOpen(true)}
-              className="ui-btn-secondary"
+            {/* Animated Travel Route Track */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, padding: '8px 12px', borderRadius: 12, background: 'var(--kt-soft-surface)' }}>
+              <span style={{ fontWeight: 800, fontSize: '0.84rem' }}>{trip.originAirportCode || trip.source}</span>
+              <div className="kt-route-track" aria-hidden="true">
+                <div className="kt-route-line" />
+                <span className="kt-route-vehicle">
+                  <ModeIcon size={13} />
+                </span>
+              </div>
+              <span style={{ fontWeight: 800, fontSize: '0.84rem' }}>{trip.destinationAirportCode || trip.destination}</span>
+              {durationHrs && (
+                <span style={{ fontSize: '0.76rem', color: 'var(--kt-muted)', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                  · {durationHrs}h
+                </span>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: '0.86rem', color: 'var(--kt-muted)', marginTop: 8 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Clock size={14} /> {depTime} → {arrTime}
+              </span>
+            </div>
+
+            {amenities.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                {amenities.map((a) => (
+                  <span
+                    key={a}
+                    style={{
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      padding: '3px 9px',
+                      borderRadius: 999,
+                      background: 'var(--kt-soft-surface)',
+                      border: '1px solid var(--kt-line)',
+                    }}
+                  >
+                    {a}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Booking Controls */}
+          {trip.bookable && ['operator', 'internal'].includes(trip.dataSource) && (
+            <div
               style={{
-                padding: '10px 14px',
-                borderRadius: 12,
-                fontSize: '0.86rem',
-                fontWeight: 700,
-                borderColor: selectedSeats.length ? '#10b981' : undefined,
-                color: selectedSeats.length ? '#059669' : undefined,
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
+                gap: 10,
+                paddingTop: 12,
+                borderTop: '1px dashed var(--kt-line)',
+                alignItems: 'center',
               }}
             >
-              {selectedSeats.length
-                ? `Seats (${selectedSeats.length}/${passengerCount}) ✓`
-                : `Select Seats (${passengerCount})`}
-            </button>
+              <select
+                className="ui-select"
+                value={passengerCount}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  setPassengerCount(n);
+                  setSelectedSeats((prev) => prev.slice(0, n));
+                }}
+                aria-label="Passenger count"
+              >
+                {[1, 2, 3, 4, 5].filter((n) => n <= (trip.seats_available || 5)).map((n) => (
+                  <option key={n} value={n}>{n} Passenger{n > 1 ? 's' : ''}</option>
+                ))}
+              </select>
 
-            <VisualSeatMap
-              open={seatMapOpen}
-              onClose={() => setSeatMapOpen(false)}
-              mode={trip.mode}
-              serviceName={trip.service_name}
-              seats={seats}
-              selectedSeats={selectedSeats}
-              maxSeats={passengerCount}
-              onChangeSeats={setSelectedSeats}
-            />
+              <div>
+                <input
+                  type="text"
+                  className="ui-input"
+                  placeholder="Lead passenger name"
+                  value={passengerName}
+                  onChange={(e) => { setPassengerName(e.target.value); setNameError(''); }}
+                />
+                {nameError && <small style={{ color: 'var(--kt-danger)', fontWeight: 700 }}>{nameError}</small>}
+              </div>
 
-            <button type="button" onClick={handleBook} className="ui-btn-primary" style={{ padding: '11px 16px' }}>
-              <span>Book Seat</span>
-              <ArrowRight size={16} />
-            </button>
-          </div>
-        )}
-      </div>
+              <button
+                type="button"
+                onClick={() => setSeatMapOpen(true)}
+                className="ui-btn-secondary"
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: 12,
+                  fontSize: '0.86rem',
+                  fontWeight: 700,
+                  borderColor: selectedSeats.length ? '#10b981' : undefined,
+                  color: selectedSeats.length ? '#059669' : undefined,
+                }}
+              >
+                {selectedSeats.length
+                  ? `Seats (${selectedSeats.length}/${passengerCount}) ✓`
+                  : `Select Seats (${passengerCount})`}
+              </button>
 
+              <VisualSeatMap
+                open={seatMapOpen}
+                onClose={() => setSeatMapOpen(false)}
+                mode={trip.mode}
+                serviceName={displayName}
+                seats={seats}
+                selectedSeats={selectedSeats}
+                maxSeats={passengerCount}
+                onChangeSeats={setSelectedSeats}
+              />
+
+              <button type="button" onClick={handleBook} className="ui-btn-primary" style={{ padding: '11px 16px' }}>
+                <span>Book Seat</span>
+                <ArrowRight size={16} />
+              </button>
+            </div>
+          )}
+        </div>
+      </TravelCardShell>
       <style>{`
         @media (max-width: 720px) {
-          article.ui-card {
+          .kt-trip-card {
             grid-template-columns: 1fr !important;
           }
         }
       `}</style>
-    </motion.article>
+    </motion.div>
   );
 }
 
@@ -369,8 +451,54 @@ export default function TransportPage() {
     setSearchParams({ mode, from, to, date });
   };
 
-  const modeTrips = trips.filter((t) => t.mode === mode);
-  const otherTrips = trips.filter((t) => t.mode !== mode);
+  const enrichedTrips = useMemo(() => {
+    const usedNames = new Set();
+    const usedPrimaryImgs = new Set();
+    return trips.map((trip, idx) => {
+      const extPool = trip.mode === 'train' ? TRAIN_EXTERIORS : trip.mode === 'flight' ? FLIGHT_EXTERIORS : BUS_EXTERIORS;
+      const intPool = trip.mode === 'train' ? TRAIN_INTERIORS : trip.mode === 'flight' ? FLIGHT_INTERIORS : BUS_INTERIORS;
+      const baseSeed = Math.abs(Number(trip.id) || 0) + idx * 3;
+
+      let primaryExt = extPool[baseSeed % extPool.length];
+      for (let k = 0; k < extPool.length; k++) {
+        const candidate = extPool[(baseSeed + k) % extPool.length];
+        if (!usedPrimaryImgs.has(candidate)) {
+          primaryExt = candidate;
+          break;
+        }
+      }
+      if (usedPrimaryImgs.has(primaryExt)) {
+        for (const candidate of intPool) {
+          if (!usedPrimaryImgs.has(candidate)) {
+            primaryExt = candidate;
+            break;
+          }
+        }
+      }
+      usedPrimaryImgs.add(primaryExt);
+
+      const insideImg = intPool[(baseSeed + idx) % intPool.length];
+      const altExt = extPool.find((u) => u !== primaryExt && u !== insideImg) || extPool[(baseSeed + 5) % extPool.length];
+      const gallery = [primaryExt, insideImg, altExt].filter((u, i, arr) => u && arr.indexOf(u) === i);
+
+      let uniqueName = String(trip.service_name || `${trip.mode} #${trip.id}`).trim();
+      if (usedNames.has(uniqueName.toLowerCase())) {
+        const depLabel = trip.departure_at
+          ? new Date(trip.departure_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })
+          : `#${idx + 1}`;
+        uniqueName = `${uniqueName} · ${depLabel}`;
+      }
+      if (usedNames.has(uniqueName.toLowerCase())) {
+        uniqueName = `${uniqueName} (#${trip.id})`;
+      }
+      usedNames.add(uniqueName.toLowerCase());
+
+      return { ...trip, _uniqueName: uniqueName, _insideImg: insideImg, _gallery: gallery };
+    });
+  }, [trips]);
+
+  const modeTrips = enrichedTrips.filter((t) => t.mode === mode);
+  const otherTrips = enrichedTrips.filter((t) => t.mode !== mode);
 
   return (
     <div className="kt-container" style={{ paddingTop: 28, paddingBottom: 60 }}>

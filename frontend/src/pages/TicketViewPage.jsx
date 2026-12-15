@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import confetti from 'canvas-confetti';
 import { Printer, Download, ArrowLeft, Plane, Train, Bus, Hotel } from 'lucide-react';
 
 function BarcodeSvg() {
@@ -52,7 +53,17 @@ export default function TicketViewPage() {
         if (!r.ok) throw new Error(d.error || 'Booking not found');
         return d;
       })
-      .then((d) => { if (d) setData(d); })
+      .then((d) => {
+        if (d) {
+          setData(d);
+          const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+          if (!reduced && d.booking?.status === 'confirmed' && d.booking?.payment_status === 'paid') {
+            try {
+              confetti({ particleCount: 55, spread: 70, origin: { y: 0.65 }, colors: ['#f59e0b', '#10b981', '#186070', '#fbbf24'] });
+            } catch {}
+          }
+        }
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [id, navigate]);

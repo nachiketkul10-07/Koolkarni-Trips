@@ -9,6 +9,7 @@ const googlePlaces=require('./google-places');
 const {applyHotelFilters}=require('./hotel-filters');
 const {makeDemoBusOffers,makeDemoHotels}=require('./demo-data');
 const {materializeLocalDepartures}=require('./local-inventory');
+const {formatUniqueServiceName}=require('./service-names');
 const registerLocalHotelRoutes=require('./local-hotel-routes');
 const rad=value=>Number(value)*Math.PI/180;
 function distanceKm(a,b){const dLat=rad(b.latitude)-rad(a.latitude),dLon=rad(b.longitude)-rad(a.longitude),lat1=rad(a.latitude),lat2=rad(b.latitude),h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;return 6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h))}
@@ -56,7 +57,7 @@ module.exports=function registerRealDataRoutes(app,{pool,auth,roles}){
     if(process.env.ENABLE_EXTERNAL_PROVIDERS==='true')try{flightData=await searchFlightOffers({origin,destination,date,airports})}catch(error){console.warn('Optional flight provider unavailable:',error.message)}
     const materialized=await materializeLocalDepartures(pool,{origin,destination,date,modes:searchModes});
    const [rows]=await pool.execute(
-     `SELECT t.id,s.mode mode,s.service_name,s.service_code,p.name provider,l1.city source,l2.city destination,
+     `SELECT t.id,s.id service_id,s.mode mode,s.service_name,s.service_code,p.name provider,l1.city source,l2.city destination,
              t.departure_at,t.arrival_at,t.fare_class,t.fare,t.capacity-COALESCE(used.reserved,0) seats_available,
              TRUE bookable,FALSE routeEstimate,s.data_source dataSource,s.internal_category,s.amenities,s.cancellation_rule,
              s.source_note note,s.internal_key,s.origin_airport_id,s.destination_airport_id,
@@ -80,7 +81,7 @@ module.exports=function registerRealDataRoutes(app,{pool,auth,roles}){
      ORDER BY (s.data_source='operator') DESC,FIELD(s.mode,?,?,?),t.departure_at LIMIT 100`,
     [...searchModes,origin.name,origin.admin1Name||origin.admin1Code||origin.countryName,origin.countryName,destination.name,destination.admin1Name||destination.admin1Code||destination.countryName,destination.countryName,originAirport?.id||null,destinationAirport?.id||null,date,date,...searchModes]
    );
-    const trips=rows.map(trip=>({...trip,catalogType:trip.dataSource==='internal'?'Koolkarni Trips local catalogue':'Approved operator inventory'}));
+    const trips=rows.map(trip=>({...trip,service_name:formatUniqueServiceName(trip),catalogType:trip.dataSource==='internal'?'Koolkarni Trips local catalogue':'Approved operator inventory'}));
    if(flightData.offers?.length)trips.push(...flightData.offers);
    const routeEstimates=searchModes.map(item=>estimatedRoute(item,origin,destination,date,item==='flight'?airports:{}));
    const [[candidate]]=await pool.execute('SELECT route_id routeId,estimated_distance_km distanceKm FROM demo_routes WHERE origin_geoname_id=? AND destination_geoname_id=? AND country_code=? AND route_mode=\'bus\' LIMIT 1',[origin.id,destination.id,origin.countryCode]);const busCandidate=candidate?{id:candidate.routeId,distanceKm:Number(candidate.distanceKm),source:origin.name,destination:destination.name}:null,demoBusOffers=process.env.ENABLE_DEMO_INVENTORY==='true'&&process.env.NODE_ENV!=='production'&&busCandidate?makeDemoBusOffers(busCandidate,{date}):[];
